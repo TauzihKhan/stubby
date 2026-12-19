@@ -4,6 +4,7 @@ langchain-core
 langchain-text-splitters
 
 # Local embeddings and vector search
+numpy
 sentence-transformers
 faiss-cpu
 
