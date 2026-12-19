@@ -2,25 +2,19 @@
 
 import shutil
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
 
-@dataclass(slots=True)
-class UploadResult:
-    """Files copied successfully and failures keyed by source filename."""
-
-    processed: list[str] = field(default_factory=list)
-    failures: dict[str, str] = field(default_factory=dict)
-
-
-def copy_pdfs(module: str, source_dir: Path) -> UploadResult:
+def copy_pdfs(module: str, source_dir: Path) -> bool:
     """Copy immediate PDF files into a module's raw directory.
 
     Existing PDFs with the same filename are overwritten. Source files remain
     intact. Report the copy summary and individual failures.
+
+    Returns:
+        True if no file copies failed.
 
     Raises:
         ValueError: If the module name or source directory is invalid.
@@ -36,20 +30,24 @@ def copy_pdfs(module: str, source_dir: Path) -> UploadResult:
     raw_dir = DATA_DIR / module / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
 
-    result = UploadResult()
+    copied_count = 0
+    total_count = 0
+    failures: dict[str, str] = {}
     for source in sorted(source_dir.iterdir()):
+        total_count += 1
         if not source.is_file() or source.suffix.lower() != ".pdf":
             print("This file is not a pdf?")
             continue
         try:
             shutil.copy2(source, raw_dir / source.name)
         except (OSError, shutil.Error) as error:
-            result.failures[source.name] = str(error)
+            failures[source.name] = str(error)
         else:
-            result.processed.append(source.name)
+            copied_count += 1
 
-    print(f"Copied {len(result.processed)} PDF(s) to module {module}.")
-    for filename, message in result.failures.items():
+    print(f"Copied {copied_count}/{total_count} PDF(s) to module {module}.")
+
+    for filename, message in failures.items():
         print(f"Failed to copy {filename}: {message}", file=sys.stderr)
-    return result
 
+    return not failures

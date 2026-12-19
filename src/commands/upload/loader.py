@@ -23,7 +23,7 @@ def extract_pdf(source, pages):
             )
 
 
-def load_pdfs(source_dir: Path) -> list[Document]:
+def load_pdf_text(source_dir: Path) -> list[Document]:
     """Read immediate PDFs into documents with filename and one-based page metadata.
 
     Return one document per nonblank page. No OCR is performed. A PDF without
