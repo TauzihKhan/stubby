@@ -36,12 +36,12 @@ def main() -> int:
         return 1
 
     try:
-        result = upload(module=args.module, source_dir=args.source_dir)
+        is_successful = upload(module=args.module, source_dir=args.source_dir)
     except (ValueError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    return 1 if result.failures else 0
+    return 0 if is_successful else 1
 
 
 if __name__ == "__main__":
