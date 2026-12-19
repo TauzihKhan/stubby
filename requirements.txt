@@ -1,0 +1,18 @@
+# PDF text extraction and chunking
+PyMuPDF
+langchain-text-splitters
+
+# Local embeddings and vector search
+sentence-transformers
+faiss-cpu
+
+# Agent orchestration and model providers
+langchain>=1,<2
+langchain-openai
+langchain-ollama
+
+# Web search
+ddgs
+
+# Environment configuration
+python-dotenv
