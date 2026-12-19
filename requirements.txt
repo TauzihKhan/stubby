@@ -1,5 +1,6 @@
 # PDF text extraction and chunking
 PyMuPDF
+langchain-core
 langchain-text-splitters
 
 # Local embeddings and vector search
