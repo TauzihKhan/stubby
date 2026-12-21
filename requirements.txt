@@ -3,7 +3,7 @@ PyMuPDF
 langchain-core
 langchain-text-splitters
 
-# Local embeddings and vector search
+# Local encodings and vector search
 numpy
 sentence-transformers
 faiss-cpu

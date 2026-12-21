@@ -1,7 +1,8 @@
 """Split extracted page content into overlapping LangChain documents."""
 
 from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+from src.utils.splitter import get_splitter
 
 
 def chunk_documents(
@@ -15,6 +16,7 @@ def chunk_documents(
     Prefer paragraph, line and word boundaries before splitting characters.
     Documents are split independently, keeping their page references separate.
     The input may contain native text or combined text and visual descriptions.
+    Repeated calls with the same settings reuse the shared splitter.
 
     Args:
         documents: Extracted page documents. An empty sequence returns no chunks.
@@ -29,14 +31,5 @@ def chunk_documents(
             from zero up to, but excluding, chunk size.
     """
 
-    if chunk_size <= 0:
-        raise ValueError("Chunk size must be greater than zero.")
-    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
-        raise ValueError("Chunk overlap must be nonnegative and less than chunk size.")
-
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-    )
-
+    splitter = get_splitter(chunk_size, chunk_overlap)
     return splitter.split_documents(documents)

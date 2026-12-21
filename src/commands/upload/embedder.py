@@ -1,15 +1,16 @@
-"""Generate local embeddings for document chunks."""
+"""Generate local encodings for document chunks."""
 
 import numpy as np
 from langchain_core.documents import Document
 from numpy.typing import NDArray
-from sentence_transformers import SentenceTransformer
+
+from src.utils.encoder import DEFAULT_MODEL_NAME, get_encoder
 
 
 def encode_documents(
     documents: list[Document],
     *,
-    model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
+    model_name: str = DEFAULT_MODEL_NAME,
     batch_size: int = 32,
 ) -> NDArray[np.float32]:
     """Encode chunk text into normalized vectors using a local model.
@@ -18,6 +19,7 @@ def encode_documents(
     The default model is a small, fast, and accurate English model.
 
     The model is downloaded on first use and cached by Sentence Transformers.
+    The loaded encoder instance is shared through src.utils.encoder.
     Document content and metadata remain unchanged.
 
     Args:
@@ -26,25 +28,25 @@ def encode_documents(
         batch_size: Number of chunks encoded per batch.
 
     Returns:
-        A float32 array with shape (number of chunks, embedding dimensions).
+        A float32 array with shape (number of chunks, encoding dimensions).
         Row i corresponds to documents[i]. The default model has 384 dimensions.
 
     Raises:
         ValueError: If documents are empty, contain blank text, or batch size
             is not positive.
-        OSError: If the embedding model cannot be downloaded or loaded.
+        OSError: If the encoding model cannot be downloaded or loaded.
     """
     if not documents:
-        raise ValueError("No document chunks to embed.")
+        raise ValueError("No document chunks to encode.")
     if batch_size <= 0:
-        raise ValueError("Embedding batch size must be greater than zero.")
+        raise ValueError("Encoding batch size must be greater than zero.")
 
     texts = [document.page_content for document in documents]
 
     if any(not text.strip() for text in texts):
         raise ValueError("Document chunks must contain nonblank text.")
 
-    model = SentenceTransformer(model_name)
+    model = get_encoder(model_name)
     encodings = model.encode(
         texts,
         batch_size=batch_size,

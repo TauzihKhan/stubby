@@ -2,25 +2,47 @@
 
 from pathlib import Path
 
+import numpy as np
 from langchain_core.documents import Document
+from numpy.typing import NDArray
 
 from src.commands.upload.chunker import chunk_documents
-from src.commands.upload.copy import copy_pdfs
-from src.commands.upload.embedder import embed_documents
+from src.commands.upload.copy import DATA_DIR, copy_pdfs
+from src.commands.upload.embedder import encode_documents
+from src.commands.upload.index_vector_store import save_vector_store
 from src.commands.upload.loader import load_pdf_text
+from src.utils.encoder import DEFAULT_MODEL_NAME
 
 
 def upload(module: str, source_dir: Path) -> bool:
-    """Copy PDFs, load text, chunk documents, and generate local embeddings."""
+    """Copy PDFs and persist the module's complete text vector store."""
+
     is_copy_success = copy_pdfs(module=module, source_dir=source_dir)
-    pdf_texts: list[Document] = load_pdf_text(source_dir=source_dir)
-    chunks = chunk_documents(pdf_texts)
+
+    if not is_copy_success:
+        return False
+
+    module_dir = DATA_DIR / module
+
+    pdf_texts: list[Document] = load_pdf_text(source_dir=module_dir / "raw")
+    chunks: list[Document] = chunk_documents(pdf_texts)
 
     print(f"Created {len(chunks)} chunk(s).")
-    embeddings = embed_documents(chunks)
-    print(
-        f"Generated {embeddings.shape[0]} embedding(s) "
-        f"of {embeddings.shape[1]} dimensions.",
+
+    encodings: NDArray[np.float32] = encode_documents(
+        chunks, model_name=DEFAULT_MODEL_NAME
     )
 
-    return is_copy_success
+    print(
+        f"Generated {encodings.shape[0]} encoding(s) "
+        f"of {encodings.shape[1]} dimensions.",
+    )
+
+    save_vector_store(
+        module_dir / "store",
+        chunks,
+        encodings,
+        model_name=DEFAULT_MODEL_NAME,
+    )
+
+    return True

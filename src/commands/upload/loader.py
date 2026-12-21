@@ -10,7 +10,7 @@ def extract_pdf(source, pages):
     with pymupdf.open(source) as pdf:
         if pdf.needs_pass:
             raise ValueError(f"PDF is password-protected: {source.name}")
-        for page_number, page in enumerate(pdf, start=1):
+        for page_number, page in enumerate(pdf, start=1):  # pyright: ignore
             text = page.get_text().strip()
             if not text:
                 continue
