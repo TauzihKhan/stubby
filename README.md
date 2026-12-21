@@ -6,12 +6,12 @@ University modules often have their own assumptions, conventions and expected me
 
 ## Planned features
 
-- Module-specific PDF ingestion and vector search using FAISS and local embeddings.
-- Teacher toolset for concept explanations, questions and homework assistance.
+- Module-specific PDF ingestion and vector search using FAISS and local encodings.
+- Teacher mode for concept explanations, questions and homework assistance.
 - Support for local Ollama and OpenAI-hosted models, with supplementary web search.
 - Python API and command-line interface.
 - Mathematical and visual lecture content extraction, with future multimodal question inputs.
-- Future Note Taker and Exam Prep toolsets.
+- Future Note Taker and Exam Prep modes.
 
 ## Development status
 
