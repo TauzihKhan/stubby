@@ -8,6 +8,7 @@ from langchain_ollama import ChatOllama
 
 _SYSTEM_PROMPT = (
     "Answer the original question directly and concisely using the retrieved passages. "
+    "If question requires an explanation or conceptual understanding, do explain"
     "For a simple factual question, one sentence is usually enough. "
     "Cover all requested parts without repeating information or adding background. "
     "Retrieval queries organize evidence; they are not extra questions to answer. "
