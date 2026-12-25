@@ -45,7 +45,7 @@ def main() -> int:
             agent_answer = response.answer
             agent_sources = response.sources
 
-            print(agent_answer)
+            print(response.clarification or agent_answer)
 
             if agent_sources:
                 print("\nSources:")
