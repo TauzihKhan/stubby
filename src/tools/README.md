@@ -1,13 +1,11 @@
 # Tools
 
-This directory currently contains guidance only. Registered agent tools and web search are planned for Milestone 2. The implemented ask command invokes retrieval and generation directly, without a tool-calling loop. The boundaries and data flow below describe the intended tool architecture.
-
-Tools give the agent callable capabilities, such as retrieving module evidence or searching the web. A shared pool allows different study modes to reuse the same functionality.
+Tools give the agent operations it can call during a study task. Milestone 2 centres on querying the selected module's knowledge base and creating exam question sets.
 
 ## Boundaries
 
-Tools own their individual operations and input and output contracts. Modes select which tools are available. Module-specific retrieval uses the selected module's data.
+Each tool owns its inputs, operation and results. The execution harness controls which tools are available and when the loop stops. Module retrieval stays within the selected module.
 
 ## Data flow
 
-The agent supplies arguments and relevant module context to a registered tool. The tool performs its operation and returns evidence or results for the agent to interpret.
+The harness passes a focused query and module context to retrieval. Retrieved passages and their source references return to the agent, which can use that evidence to answer a question or request a practice set. The question set creator returns the generated questions to the loop.

@@ -1,15 +1,11 @@
 # Modes
 
-This directory currently contains guidance only. Mode prompts, configuration and agent orchestration are planned for Milestone 2 and later increments.
-
-The current ask workflow accepts the basic Teacher selection and performs direct retrieval and local Ollama generation. It does not load guidance or tools from this directory. Exam Prep and Note Taker selections are rejected.
-
-The intended architecture below describes how future modes will approach study tasks. Teacher, Exam Prep and Note Taker will have different goals and may share callable tools.
+Modes describe how the agent should approach a study task and which tools it may use. A mode can share capabilities with other modes.
 
 ## Boundaries
 
-A mode owns behavioural guidance and its allowed-tool selection. Shared tool implementations belong to the tool pool. The orchestrator applies the mode configuration when invoking the agent.
+Modes own behavioural guidance and allowed-tool selection. The harness manages execution. Tools own the operations themselves. Creating exam questions is a tool capability independent of how a user selects a mode.
 
 ## Data flow
 
-The selected mode supplies instructions and allowed tools to the orchestrator. The agent uses those instructions to decide which registered tools to invoke and how to produce its response.
+The selected mode supplies guidance and allowed tools to the harness. The agent uses those instructions and tool results to decide what to do next.

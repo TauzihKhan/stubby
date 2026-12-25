@@ -1,4 +1,6 @@
-# Evaluating Stubby's Basic RAG Pipeline
+# Evaluating Stubby’s Multi-Module RAG Baseline
+
+Milestone 1 is complete. These observations describe the text-based baseline and provide comparison cases for the agent execution loop in Milestone 2.
 
 After testing the basic RAG workflow, I found two weaknesses: mentioning a filename does not reliably target that document, and questions needing information from both PDFs can receive incomplete answers. This document records those findings and provides a structure for further evaluation.
 

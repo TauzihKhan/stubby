@@ -1,6 +1,6 @@
 # Stubby
 
-Stubby is a retrieval-augmented generation (RAG) study assistant for university modules, built as a learning and portfolio project. The current implementation is a basic text-based RAG pipeline; agentic behaviour is planned.
+Stubby is a retrieval-augmented generation (RAG) study assistant for university modules, built as a learning and portfolio project. The multi-module text RAG baseline is complete. I’m now building the agent execution loop and harness.
 
 University modules often have their own assumptions, conventions and expected methods. Stubby aims to ground AI-generated answers in module-specific lecture materials, retrieving relevant passages without loading entire document collections into the model's context.
 
@@ -12,13 +12,15 @@ University modules often have their own assumptions, conventions and expected me
 - Retrieve module passages and answer one question at a time through local Ollama.
 - Use the Python API or CLI and inspect the retrieved source filenames and pages.
 
-## Development status
+## Roadmap
 
-The Milestone 1 upload, retrieval and direct generation workflows are implemented, including the API and CLI. Initial testing identified weaknesses in filename targeting and multi-part question coverage; see the [evaluation notes](evals/README.md). Broader testing and systematic quality evaluation remain pending.
+| Milestone | Status | Scope |
+| --- | --- | --- |
+| 1. Multi-module RAG | Complete | Upload text-based PDFs, select a module and ask questions with page references. |
+| 2. Agentic RAG | Current | Build the execution loop and harness for a knowledge base query tool and an exam question set creator. A bonus external tool is optional. |
+| 3. Multimodal source PDFs | Planned | Make equations, diagrams, graphs and tables searchable alongside the surrounding lecture text. |
 
-Milestone 2 plans an agent loop, Teacher guidance and tools such as web search. Milestone 3 plans mathematical and visual lecture content extraction. Note Taker, Exam Prep and multimodal question inputs are later work. The accepted `teacher` selection currently uses the basic RAG workflow without mode-specific guidance or tools.
-
-The project's technology stack includes Python, LangChain, FAISS, Sentence Transformers and PyMuPDF.
+The [evaluation notes](evals/README.md) describe two early failures that motivated filename filtering and query planning. Broader evaluation is ongoing work.
 
 ## Dependencies
 
@@ -33,7 +35,7 @@ source .venv/bin/activate
 The requirements select CPU-only PyTorch for the Intel development machine,
 avoiding unused NVIDIA/CUDA dependencies. Local text encoding runs on the CPU.
 
-The encoder is `sentence-transformers/all-MiniLM-L6-v2`. Its weights download on first use unless already cached. Answer generation separately requires a running local Ollama service with the requested chat model available, for example `llama3`. Upload does not use Ollama or require LLM credentials.
+The encoder is `sentence-transformers/all-MiniLM-L6-v2`. Its weights download on first use unless already cached. Question planning and answer generation require a running local Ollama service with the requested chat model available, for example `llama3`. Upload does not use Ollama or require LLM credentials.
 
 ## Upload and ask
 
@@ -51,7 +53,7 @@ python main.py ask --module CS2040 --model llama3 \
 
 Upload copies immediate PDF files into `data/CS2040/raw/`, preserving the originals. It extracts and encodes all PDFs currently in that raw directory, then replaces `store/index.faiss` and `store/documents.json`. Repeating an upload rebuilds the snapshot rather than appending chunks. Matching filenames are overwritten; raw PDFs absent from a later source directory remain in the module. Nested directories and non-PDF files are skipped. Scanned PDFs without extractable text are rejected; there is no OCR.
 
-Ask requires both raw PDFs and a complete existing store. It encodes the question, retrieves up to five chunks per question chunk and sends the original question with deduplicated passages to Ollama. It prints the answer followed by unique filename/page references under `Sources:`. These references identify supplied evidence; they do not verify the model's claims or citations. Ask never rebuilds the store or checks whether raw files have changed; upload again to refresh it.
+Ask requires both raw PDFs and a complete existing store. Ollama asks for clarification or produces up to five focused queries. Stubby retrieves up to five matches per query chunk by default, respecting named PDF constraints, then sends the original question and grouped evidence to Ollama. When clarification is needed, resubmit the question with the missing details. Otherwise, Stubby prints the answer followed by unique filename/page references under `Sources:`. These references identify supplied evidence; they do not verify the model's claims or citations. Ask never rebuilds the store or checks whether raw files have changed; upload again to refresh it.
 
 Only the basic Teacher selection is accepted, with or without `--teacher`. The CLI advertises `--exam` and `--notetaker`, but selecting either currently returns an error.
 
@@ -70,7 +72,7 @@ if upload(module="CS2040", source_dir=Path("./lectures")):
         model="llama3",
         k=5,
     )
-    print(response.answer)
+    print(response.clarification or response.answer)
     for source in response.sources:
         print(source.filename, source.page)
 ```
@@ -79,6 +81,4 @@ if upload(module="CS2040", source_dir=Path("./lectures")):
 
 ## Following the project
 
-I'm building Stubby incrementally to understand each stage of RAG through code review and observation. The [project context](project/context/ABOUT.md), [implemented feature map](project/context/APP-MAP.md), [Milestone 1 scope](project/milestones/MILESTONE1.md) and [devlog](project/milestones/MILESTONE1-DEVLOG.md) describe that learning process. The `project/` directory is currently local and ignored by Git, so those links resolve in the owner's workspace rather than a tracked checkout.
-
-For manual verification, use a disposable module with known text PDFs, inspect the saved chunk metadata against their pages, repeat upload and compare chunk counts, then ask a question with the local model available. The evaluation notes distinguish reported findings from follow-up checks and results still to be recorded.
+I'm building Stubby incrementally to learn how each stage of RAG works. To follow along, try the same question against two modules, compare the references with the lecture pages and review the [evaluation notes](evals/README.md).
