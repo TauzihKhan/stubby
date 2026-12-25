@@ -14,7 +14,7 @@ University modules often have their own assumptions, conventions and expected me
 
 ## Development status
 
-The Milestone 1 upload, retrieval and direct generation workflows are implemented, including the API and CLI. Testing and evaluation remain pending; retrieval relevance and answer/citation quality have not been established.
+The Milestone 1 upload, retrieval and direct generation workflows are implemented, including the API and CLI. Initial testing identified weaknesses in filename targeting and multi-part question coverage; see the [evaluation notes](evals/README.md). Broader testing and systematic quality evaluation remain pending.
 
 Milestone 2 plans an agent loop, Teacher guidance and tools such as web search. Milestone 3 plans mathematical and visual lecture content extraction. Note Taker, Exam Prep and multimodal question inputs are later work. The accepted `teacher` selection currently uses the basic RAG workflow without mode-specific guidance or tools.
 
@@ -81,4 +81,4 @@ if upload(module="CS2040", source_dir=Path("./lectures")):
 
 I'm building Stubby incrementally to understand each stage of RAG through code review and observation. The [project context](project/context/ABOUT.md), [implemented feature map](project/context/APP-MAP.md), [Milestone 1 scope](project/milestones/MILESTONE1.md) and [devlog](project/milestones/MILESTONE1-DEVLOG.md) describe that learning process. The `project/` directory is currently local and ignored by Git, so those links resolve in the owner's workspace rather than a tracked checkout.
 
-For manual verification, use a disposable module with known text PDFs, inspect the saved chunk metadata against their pages, repeat upload and compare chunk counts, then ask a question with the local model available. These are verification steps to perform; testing and RAG evaluation remain pending.
+For manual verification, use a disposable module with known text PDFs, inspect the saved chunk metadata against their pages, repeat upload and compare chunk counts, then ask a question with the local model available. The evaluation notes distinguish reported findings from follow-up checks and results still to be recorded.
