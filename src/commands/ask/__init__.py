@@ -1,3 +1,120 @@
-"""Question preparation operations for Stubby."""
+"""Single-question retrieval and generation workflow for Stubby."""
 
-from src.commands.ask.input_encoder import encode_question as encode_question
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from src.commands.ask.generate_answer import generate_answer
+from src.commands.ask.input_encoder import encode_question
+from src.commands.ask.match_k_best import match_k_best
+from src.commands.upload.copy import DATA_DIR
+from src.commands.upload.index_vector_store import load_vector_store
+from src.utils.encoder_model import DEFAULT_MODEL_NAME
+
+
+@dataclass(slots=True)
+class SourceReference:
+    """Filename and one-based page of a retrieved source."""
+
+    filename: str
+    page: int
+
+
+@dataclass(slots=True)
+class AskResponse:
+    """Generated answer and unique retrieved source references."""
+
+    answer: str
+    sources: list[SourceReference]
+
+
+def _provide_sources(matches, documents):
+    sources: list[SourceReference] = []
+    seen_sources: set[tuple[str, int]] = set()
+
+    for query_matches in matches:
+        for row, _score in query_matches:
+            metadata = documents[row].metadata
+            reference = (metadata["source"], metadata["page"])
+            if reference not in seen_sources:
+                sources.append(SourceReference(*reference))
+                seen_sources.add(reference)
+
+    return sources
+
+
+def ask(
+    question: str,
+    module: str,
+    model: str,
+    modes: Sequence[str] | None = None,
+    *,
+    k: int = 5,
+) -> AskResponse:
+    """Retrieve module evidence and generate one independent answer.
+
+    Require uploaded raw PDFs and an existing store before loading any models.
+    Retrieval uses matrix scoring and heap selection from match_k_best().
+
+    Args:
+        question: Original question passed unchanged to answer generation.
+        module: Explicit module directory name under data/.
+        model: Local Ollama chat model name, independent of the text encoder.
+        modes: Optional mode selection. Only the basic Teacher workflow is
+            available; mode-specific agent guidance and tools are not yet added.
+        k: Positive maximum matches per question chunk.
+
+    Returns:
+        Answer text and distinct filename/page references from retrieved evidence.
+        References identify supplied evidence, not independently verified claims.
+
+    Raises:
+        ValueError: If input, mode selection, module materials or store is invalid.
+        OSError: If module directories or store files cannot be read.
+
+    Encoder and Ollama errors propagate to the caller.
+    """
+    if not question.strip():
+        raise ValueError("Question must contain nonblank text.")
+    if not module.strip() or module in {".", ".."} or "/" in module or "\\" in module:
+        raise ValueError("Module must be a single directory name.")
+    if not model.strip():
+        raise ValueError("Chat model name must not be blank.")
+    if k <= 0:
+        raise ValueError("Number of matches k must be greater than zero.")
+    if modes is not None and any(mode != "teacher" for mode in modes):
+        raise ValueError("Only the basic Teacher workflow is currently available.")
+
+    module_dir = DATA_DIR / module
+    raw_dir = module_dir / "raw"
+    has_pdfs = raw_dir.is_dir() and any(
+        path.is_file() and path.suffix.lower() == ".pdf" for path in raw_dir.iterdir()
+    )
+
+    if not has_pdfs:
+        raise ValueError(
+            f"Module {module} has no raw PDFs. Upload materials first.",
+        )
+
+    store_dir = module_dir / "store"
+    required_files = {"index.faiss", "documents.json"}
+    has_vector_store = all((store_dir / name).is_file() for name in required_files)
+
+    if not has_vector_store:
+        raise ValueError(
+            f"Module {module} has no complete vector store. Upload materials first.",
+        )
+
+    index, documents = load_vector_store(store_dir, model_name=DEFAULT_MODEL_NAME)
+    input_encodings = encode_question(question, model_name=DEFAULT_MODEL_NAME)
+    knowledge_encodings = index.reconstruct_n(0, index.ntotal)
+    matches = match_k_best(input_encodings, knowledge_encodings, k=k)
+    answer = generate_answer(
+        question,
+        documents,
+        matches,
+        model=model,
+    )
+
+    sources = _provide_sources(matches, documents)
+
+    return AskResponse(answer=answer, sources=sources)
