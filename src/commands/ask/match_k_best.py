@@ -47,23 +47,27 @@ def match_k_best(
         or input_encodings.shape[1] != knowledge_encodings.shape[1]
     ):
         raise ValueError("Question and knowledge encoding dimensions must match.")
-    if not np.isfinite(input_encodings).all() or not np.isfinite(
-        knowledge_encodings,
-    ).all():
+    if (
+        not np.isfinite(input_encodings).all()
+        or not np.isfinite(
+            knowledge_encodings,
+        ).all()
+    ):
         raise ValueError("Encodings must contain finite values.")
 
-    match_count = min(k, knowledge_encodings.shape[0])
-    if match_count == 0:
+    num_of_matches = min(k, knowledge_encodings.shape[0])
+    if num_of_matches == 0:
         return [[] for _ in range(input_encodings.shape[0])]
 
     similarities = input_encodings @ knowledge_encodings.T
     matches: list[list[tuple[int, float]]] = []
     for scores in similarities:
+        # "row" is used to index the Documents
         heap = [(-float(score), row) for row, score in enumerate(scores)]
         heapq.heapify(heap)
 
         query_matches: list[tuple[int, float]] = []
-        for _ in range(match_count):
+        for _ in range(num_of_matches):
             negative_score, row = heapq.heappop(heap)
             query_matches.append((row, -negative_score))
         matches.append(query_matches)

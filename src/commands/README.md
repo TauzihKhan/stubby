@@ -4,15 +4,22 @@ Commands translate public requests into application workflows. They coordinate t
 
 ## Boundaries
 
-Upload owns the document ingestion workflow. Ask owns question preparation and answer generation. Commands delegate reusable processing to shared infrastructure and mode-specific agent behaviour to the selected mode.
+Upload owns document ingestion and store updates. Ask owns question preparation, retrieval and direct answer generation. Commands delegate reusable splitting and encoder loading to shared utilities. Mode-specific agent behaviour is planned for Milestone 2.
 
 ## Data flow
 
-- Upload receives a module identifier and source documents, then coordinates raw file storage, content extraction, chunking, encoding and vector storage.
-- Ask preparation encodes the question and matches its encodings against module knowledge. Generation receives the original question, stored documents and selected matches, then supplies their text and source references to the selected chat model.
+- `upload()` copies immediate source PDFs to the module's raw directory, extracts native text from all raw PDFs, chunks each page and encodes the chunks. It replaces the complete FAISS/JSON snapshot while preserving the row-to-document mapping and encoder settings. Existing raw files remain unless replaced or explicitly removed.
+- `ask()` validates inputs and requires raw PDFs plus both store artifacts before model loading. It loads the store, encodes the question and reconstructs the stored vectors. Matrix scoring and heap selection return top-k row/score pairs for each question chunk; this path does not use FAISS search.
+- `generate_answer()` receives the original question, stored documents and matches. It deduplicates document rows, labels their passages with filenames/pages and invokes `ChatOllama`. Ask returns the answer and unique retrieved filename/page references as `AskResponse` and `SourceReference` objects.
 
 The `ask()` Python operation coordinates that workflow. It requires uploaded PDFs
 and an existing vector store, then returns answer text with unique retrieved
 filename/page references. Missing materials or store artifacts produce an error
 instructing the caller to upload first. Store creation and updates belong to upload.
 Answer generation uses local Ollama models, selected through the `model` argument.
+There is no hosted provider path. The basic Teacher selection is accepted without
+loading mode guidance or tools; other modes are rejected. Ask does not check raw
+file changes or write artifacts. Source references identify supplied evidence,
+not verified citations. See `project/cli_interface.md` for the public contract
+and `project/context/APP-MAP.md` for observable verification steps. Testing and
+evaluation remain pending.
