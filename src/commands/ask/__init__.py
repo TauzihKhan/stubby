@@ -1,7 +1,10 @@
 """Single-question retrieval and generation workflow for Stubby."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+from langchain_core.documents import Document
 
 from src.commands.ask.generate_answer import generate_answer
 from src.commands.ask.input_encoder import encode_question
@@ -25,6 +28,43 @@ class AskResponse:
 
     answer: str
     sources: list[SourceReference]
+
+
+def _filename_rows(question: str, documents: Sequence[Document]) -> list[int] | None:
+    """Resolve explicit PDF names to original store rows before similarity scoring.
+
+    Match names case-insensitively. Quotes or backticks allow spaces in names.
+    Return None when no PDF is named, preserving module-wide retrieval.
+
+    Raises:
+        ValueError: If any named PDF has no indexed chunks in the module.
+    """
+    references = re.finditer(
+        r"""`([^`\n]+\.pdf)`|"([^"\n]+\.pdf)"|'([^'\n]+\.pdf)'|"""
+        r"(?<![\w.+-])([\w.+-]+\.pdf)(?!\w|\.\w)",
+        question,
+        flags=re.IGNORECASE,
+    )
+    requested = {
+        next(name for name in reference.groups() if name is not None).casefold()
+        for reference in references
+    }
+    if not requested:
+        return None
+
+    available = {document.metadata["source"].casefold() for document in documents}
+    missing = requested - available
+    if missing:
+        raise ValueError(
+            "Requested PDF(s) not found in this module's indexed materials: "
+            f"{', '.join(sorted(missing))}. Upload the requested PDFs first.",
+        )
+
+    return [
+        row
+        for row, document in enumerate(documents)
+        if document.metadata["source"].casefold() in requested
+    ]
 
 
 def _provide_sources(matches, documents):
@@ -54,6 +94,8 @@ def ask(
 
     Require uploaded raw PDFs and an existing store before loading any models.
     Retrieval uses matrix scoring and heap selection from match_k_best().
+    Explicit PDF filenames restrict candidate chunks before scoring. Names are
+    case-insensitive; quote or backtick filenames containing spaces.
 
     Args:
         question: Original question passed unchanged to answer generation.
@@ -68,7 +110,8 @@ def ask(
         References identify supplied evidence, not independently verified claims.
 
     Raises:
-        ValueError: If input, mode selection, module materials or store is invalid.
+        ValueError: If input, mode selection, module materials or store is invalid,
+            or a named PDF has no indexed chunks in this module.
         OSError: If module directories or store files cannot be read.
 
     Encoder and Ollama errors propagate to the caller.
@@ -105,9 +148,17 @@ def ask(
         )
 
     index, documents = load_vector_store(store_dir, model_name=DEFAULT_MODEL_NAME)
+    candidate_rows = _filename_rows(question, documents)
     input_encodings = encode_question(question, model_name=DEFAULT_MODEL_NAME)
     knowledge_encodings = index.reconstruct_n(0, index.ntotal)
+    if candidate_rows is not None:
+        knowledge_encodings = knowledge_encodings[candidate_rows]
     matches = match_k_best(input_encodings, knowledge_encodings, k=k)
+    if candidate_rows is not None:
+        matches = [
+            [(candidate_rows[row], score) for row, score in query_matches]
+            for query_matches in matches
+        ]
     answer = generate_answer(
         question,
         documents,

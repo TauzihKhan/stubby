@@ -10,6 +10,7 @@ Upload owns document ingestion and store updates. Ask owns question preparation,
 
 - `upload()` copies immediate source PDFs to the module's raw directory, extracts native text from all raw PDFs, chunks each page and encodes the chunks. It replaces the complete FAISS/JSON snapshot while preserving the row-to-document mapping and encoder settings. Existing raw files remain unless replaced or explicitly removed.
 - `ask()` validates inputs and requires raw PDFs plus both store artifacts before model loading. It loads the store, encodes the question and reconstructs the stored vectors. Matrix scoring and heap selection return top-k row/score pairs for each question chunk; this path does not use FAISS search.
+- Explicit PDF names in the question filter candidate rows before scoring. Filtering preserves original store row indices for generation and source references. Unknown named PDFs fail before question encoding; questions without filenames search the whole module.
 - `generate_answer()` receives the original question, stored documents and matches. It deduplicates document rows, labels their passages with filenames/pages and invokes `ChatOllama`. Ask returns the answer and unique retrieved filename/page references as `AskResponse` and `SourceReference` objects.
 
 The `ask()` Python operation coordinates that workflow. It requires uploaded PDFs
