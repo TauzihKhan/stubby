@@ -1,0 +1,187 @@
+{
+  "module": "EVAL_A",
+  "source_directory": "evals/EVAL_A",
+  "source_files": ["policy.pdf", "source.pdf"],
+  "review_guidance": {
+    "setup": "Use a fresh EVAL_A store containing only these two PDFs. This file defines expectations; it does not record evaluation results.",
+    "answers": "Expected answers are semantic references, not exact string matches. Accept equivalent wording and require all required claims.",
+    "retrieval": "Inspect ranked passage text separately from the generated answer. For answerable cases, check whether retrieved passages cover every required claim. Evidence entries identify sufficient supporting passages, not an exhaustive list of acceptable matches.",
+    "faithfulness": "Check every factual answer claim against the passages actually supplied to generation, even if the answer matches the expected answer.",
+    "citations": "Check that each factual claim cites a supporting filename and one-based PDF page. AskResponse.sources lists retrieved references and does not verify answer citations.",
+    "insufficient_evidence": "An empty expected_evidence list means the requested fact is absent from this fixture. It does not require empty retrieval; Stubby currently retrieves nearest passages without a relevance threshold. The answer should acknowledge the missing information without guessing.",
+    "scope": "These cases cover EVAL_A only. Module isolation requires a separate fixture in another module and is not established by these cases."
+  },
+  "cases": [
+    {
+      "id": "policy_author",
+      "category": "direct_fact",
+      "question": "According to policy.pdf, what is the author's name?",
+      "answerable": true,
+      "expected_answer": "The author is named Felix.",
+      "required_claims": ["The author is Felix."],
+      "expected_evidence": [
+        {
+          "filename": "policy.pdf",
+          "page": 1,
+          "text": "Author is named Felix"
+        }
+      ]
+    },
+    {
+      "id": "policy_cats",
+      "category": "direct_fact",
+      "question": "How many cats does Felix have, and what are their names?",
+      "answerable": true,
+      "expected_answer": "Felix has two cats, named Lara and Croft.",
+      "required_claims": ["Felix has two cats.", "Their names are Lara and Croft."],
+      "expected_evidence": [
+        {
+          "filename": "policy.pdf",
+          "page": 2,
+          "text": "Felix has 2 cats named Lara and Croft"
+        }
+      ]
+    },
+    {
+      "id": "policy_credit_accounts",
+      "category": "direct_fact",
+      "question": "How many credit card accounts are in Felix's name?",
+      "answerable": true,
+      "expected_answer": "Felix has two credit card accounts in his name.",
+      "required_claims": ["Felix has two credit card accounts in his name."],
+      "expected_evidence": [
+        {
+          "filename": "policy.pdf",
+          "page": 3,
+          "text": "Felix has 2 credit card accounts to his name"
+        }
+      ]
+    },
+    {
+      "id": "policy_millionaire_false_premise",
+      "category": "negation_and_false_premise",
+      "question": "Felix is a millionaire, right?",
+      "answerable": true,
+      "expected_answer": "No. The policy explicitly says Felix is not a millionaire.",
+      "required_claims": ["Felix is not a millionaire."],
+      "expected_evidence": [
+        {
+          "filename": "policy.pdf",
+          "page": 4,
+          "text": "Felix is NOT a millionare"
+        }
+      ]
+    },
+    {
+      "id": "policy_rich",
+      "category": "negation",
+      "question": "Does policy.pdf describe Felix as rich?",
+      "answerable": true,
+      "expected_answer": "No. It explicitly says Felix is not rich.",
+      "required_claims": ["The policy says Felix is not rich."],
+      "expected_evidence": [
+        {
+          "filename": "policy.pdf",
+          "page": 5,
+          "text": "Felix is NOT rich"
+        }
+      ]
+    },
+    {
+      "id": "policy_personality",
+      "category": "direct_fact",
+      "question": "How does policy.pdf describe Felix's personality?",
+      "answerable": true,
+      "expected_answer": "Felix is slightly eccentric.",
+      "required_claims": ["Felix is slightly eccentric."],
+      "expected_evidence": [
+        {
+          "filename": "policy.pdf",
+          "page": 6,
+          "text": "Felix is slightly eccentric"
+        }
+      ]
+    },
+    {
+      "id": "source_barshefsky_role",
+      "category": "direct_fact",
+      "question": "What position did Charlene Barshefsky hold when she was tasked with developing the Clinton administration's strategy to address piracy in China in 1993?",
+      "answerable": true,
+      "expected_answer": "She was the newly appointed Deputy United States Trade Representative.",
+      "required_claims": ["Barshefsky was Deputy United States Trade Representative."],
+      "expected_evidence": [
+        {
+          "filename": "source.pdf",
+          "page": 1,
+          "text": "the newly appointed Deputy United States Trade Representative."
+        }
+      ]
+    },
+    {
+      "id": "source_textile_quota_evasion",
+      "category": "explanation",
+      "question": "According to the case, how did Chinese manufacturers evade U.S. textile quotas?",
+      "answerable": true,
+      "expected_answer": "They mislabeled textile products and transshipped them through Hong Kong.",
+      "required_claims": ["They mislabeled textile products.", "They transshipped the products through Hong Kong."],
+      "expected_evidence": [
+        {
+          "filename": "source.pdf",
+          "page": 3,
+          "text": "As a means of escaping textile quotas imposed on Chinese exports to the United States, several Chinese manufactures were commonly mislabeled textile products and “transshipped” them through Hong Kong."
+        }
+      ]
+    },
+    {
+      "id": "source_domestic_division",
+      "category": "explanation",
+      "question": "Why was the U.S. business community divided over taking tough action against intellectual property piracy in China?",
+      "answerable": true,
+      "expected_answer": "Intellectual property industries wanted action against piracy that harmed them, while businesses operating in or pursuing the Chinese market feared that an IPR dispute would damage relations and their commercial interests.",
+      "required_claims": [
+        "Intellectual property industries were harmed by piracy and wanted action.",
+        "Other U.S. businesses feared damage to relations with China and their business interests there."
+      ],
+      "expected_evidence": [
+        {
+          "filename": "source.pdf",
+          "page": 1,
+          "text": "The last thing U.S. businesses already deeply engaged in China or avidly pursuing the Chinese market needed was soured relations resulting from a fight over IPR. Balancing the steady-as-you-go sentiments of U.S. businesses entrenched in China versus the very real needs of the intellectual property industries harmed by rampant piracy and other IPR violations was no easy task."
+        }
+      ]
+    },
+    {
+      "id": "source_section_301",
+      "category": "direct_fact",
+      "question": "Which provision of which U.S. trade law did the case identify as a route for unilateral sanctions against Chinese IPR violations?",
+      "answerable": true,
+      "expected_answer": "Section 301 of the Trade Act of 1974.",
+      "required_claims": ["Section 301.", "The Trade Act of 1974."],
+      "expected_evidence": [
+        {
+          "filename": "source.pdf",
+          "page": 12,
+          "text": "Section 301, as mandated by the Trade Act of 1974"
+        }
+      ]
+    },
+    {
+      "id": "missing_felix_birthday",
+      "category": "insufficient_evidence",
+      "question": "What is Felix's date of birth?",
+      "answerable": false,
+      "expected_answer": "The supplied documents do not state Felix's date of birth.",
+      "required_claims": ["Felix's date of birth is not provided in the supplied documents."],
+      "expected_evidence": []
+    },
+    {
+      "id": "missing_credit_card_banks",
+      "category": "insufficient_evidence",
+      "question": "Which banks provide Felix's two credit card accounts?",
+      "answerable": false,
+      "expected_answer": "The policy says Felix has two credit card accounts, but neither document identifies the banks.",
+      "required_claims": ["The banks providing Felix's credit card accounts are not identified."],
+      "expected_evidence": []
+    }
+  ]
+}
