@@ -1,7 +1,9 @@
 """Command-line entry point for Stubby."""
 
 import argparse
+import os
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 
@@ -30,17 +32,22 @@ def main() -> int:
 
     try:
         if args.command == "ask":
-            from src.commands.ask import AskResponse, ask
-
             modes = [
                 mode for mode in ("teacher", "exam", "notetaker") if getattr(args, mode)
             ]
-            response: AskResponse = ask(
-                question=args.question,
-                module=args.module,
-                model=args.model,
-                modes=modes or None,
-            )
+            print("Thinking...", flush=True)
+
+            # Remove log messages
+            with open(os.devnull, "w") as quiet_output:
+                with redirect_stdout(quiet_output), redirect_stderr(quiet_output):
+                    from src.commands.ask import ask
+
+                    response = ask(
+                        question=args.question,
+                        module=args.module,
+                        model=args.model,
+                        modes=modes or None,
+                    )
 
             agent_answer = response.answer
             agent_sources = response.sources
