@@ -11,7 +11,7 @@ from src.commands.upload.copy import DATA_DIR, copy_pdfs
 from src.commands.upload.embedder import encode_documents
 from src.commands.upload.index_vector_store import save_vector_store
 from src.commands.upload.loader import load_pdf_text
-from src.utils.encoder import DEFAULT_MODEL_NAME
+from src.utils.encoder_model import DEFAULT_MODEL_NAME
 
 
 def upload(module: str, source_dir: Path) -> bool:

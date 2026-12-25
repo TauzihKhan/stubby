@@ -4,7 +4,7 @@ import numpy as np
 from langchain_core.documents import Document
 from numpy.typing import NDArray
 
-from src.utils.encoder import DEFAULT_MODEL_NAME, get_encoder
+from src.utils.encoder_model import DEFAULT_MODEL_NAME, get_encoder
 
 
 def encode_documents(
@@ -19,7 +19,7 @@ def encode_documents(
     The default model is a small, fast, and accurate English model.
 
     The model is downloaded on first use and cached by Sentence Transformers.
-    The loaded encoder instance is shared through src.utils.encoder.
+    The loaded encoder instance is shared through src.utils.encoder_model.
     Document content and metadata remain unchanged.
 
     Args:

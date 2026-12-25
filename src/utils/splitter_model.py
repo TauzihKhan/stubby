@@ -18,10 +18,10 @@ def _create_splitter(
     tokenizer: PreTrainedTokenizerBase | None,
 ) -> RecursiveCharacterTextSplitter:
     if tokenizer is not None:
-        return RecursiveCharacterTextSplitter.from_huggingface_tokenizer(
-            tokenizer,
+        return RecursiveCharacterTextSplitter(
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
+            length_function=lambda text: len(tokenizer.tokenize(text)),
         )
     return RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,

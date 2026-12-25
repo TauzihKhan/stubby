@@ -2,7 +2,7 @@
 
 from langchain_core.documents import Document
 
-from src.utils.splitter import get_splitter
+from src.utils.splitter_model import get_splitter
 
 
 def chunk_documents(
@@ -16,7 +16,7 @@ def chunk_documents(
     Prefer paragraph, line and word boundaries before splitting characters.
     Documents are split independently, keeping their page references separate.
     The input may contain native text or combined text and visual descriptions.
-    Repeated calls with the same settings reuse the shared splitter.
+    Repeated calls with the same settings reuse the shared character splitter.
 
     Args:
         documents: Extracted page documents. An empty sequence returns no chunks.

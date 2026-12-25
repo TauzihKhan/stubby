@@ -3,8 +3,8 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from src.utils.encoder import DEFAULT_MODEL_NAME, get_encoder
-from src.utils.splitter import get_splitter
+from src.utils.encoder_model import DEFAULT_MODEL_NAME, get_encoder
+from src.utils.splitter_model import get_splitter
 
 
 def encode_question(
@@ -41,28 +41,39 @@ def encode_question(
 
     model = get_encoder(model_name)
     token_limit = model.max_seq_length
+
     if token_limit is None or token_limit <= 0:
         raise ValueError("Encoder must define a positive input token limit.")
 
+    # Use model's own tokenizer to measure the question, including special tokens. Split only if necessary.
     tokenizer = model.tokenizer
     chunks = [question]
     encodings = tokenizer.encode(question, truncation=False)
 
     if len(encodings) > token_limit:
         token_budget = token_limit - tokenizer.num_special_tokens_to_add(pair=False)
+
         if token_budget <= 0:
             raise ValueError("Encoder token limit leaves no room for question text.")
+
         splitter = get_splitter(
             token_budget,
             min(32, token_budget // 5),
             tokenizer=tokenizer,
         )
+
         chunks = splitter.split_text(question)
-        if not chunks or any(
-            len(tokenizer.encode(chunk, truncation=False)) > token_limit
-            for chunk in chunks
-        ):
-            raise ValueError("Question chunks exceed the encoder's input token limit.")
+
+        if not chunks:
+            raise ValueError("No question chunks were produced by the splitter.")
+
+        for chunk in chunks:
+            chunk_tokens = tokenizer.encode(chunk, truncation=False)
+
+            if len(chunk_tokens) > token_limit:
+                raise ValueError(
+                    "A question chunk still exceeds the encoder's input token limit."
+                )
 
     encodings = model.encode(
         chunks,
