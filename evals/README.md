@@ -4,6 +4,8 @@ After testing the basic RAG workflow, I found two weaknesses: mentioning a filen
 
 I'm evaluating the full pipeline: whether retrieval supplies the right evidence, whether the answer model uses it completely and faithfully, and whether citations support the answer. A failure can happen before the answer model receives any context.
 
+The recorded failures describe the baseline before filename filtering and LLM query planning were added. The improvement section describes the updated implementation; results from rerunning these cases against it are still to be recorded.
+
 ## Evaluation material and status
 
 The current fixture is the `EVAL_A` module, using [policy.pdf](EVAL_A/policy.pdf) and [source.pdf](EVAL_A/source.pdf). [cases.json](cases.json) defines 12 cases with questions, required claims and expected supporting passages. They cover direct facts, explanations, negation/false premises and insufficient evidence. Expected answers are semantic references, not exact wording requirements.
@@ -14,7 +16,7 @@ The questions and generated answers for one filename-targeting failure and one m
 
 ## 1. Filename targeting
 
-**Observed weakness:** Mentioning `policy.pdf` in a question does not restrict retrieval to that file. Stubby searches all indexed PDFs in the selected module and may miss the requested document.
+**Observed baseline weakness:** Mentioning `policy.pdf` in a question did not restrict retrieval to that file. Stubby searched all indexed PDFs in the selected module and could miss the requested document.
 
 ### Recorded example from my testing
 
@@ -32,15 +34,15 @@ The expected answer is **Felix**, supported by `policy.pdf`, page 1 (the existin
 
 ### Why filename targeting can fail
 
-The current [ask workflow](../src/commands/ask/__init__.py) passes question encodings and all module vectors to the [matcher](../src/commands/ask/match_k_best.py). There is no filename filter. The filename in the question is part of the query text, rather than an enforced constraint on candidate documents. A request that sounds file-specific can therefore receive passages from another PDF.
+The baseline ask workflow passed question encodings and all module vectors to the matcher without a filename filter. The filename in the question was part of the query text, rather than an enforced constraint on candidate documents. A request that sounded file-specific could therefore receive passages from another PDF. Filename filtering is now present in the [ask workflow](../src/commands/ask/__init__.py); regression results remain to be recorded.
 
 For evaluation, inspect whether the retrieved passage contains the requested fact from the named file, then check the answer and its citation. Merely seeing `policy.pdf` in the returned source list does not establish that the relevant passage was retrieved.
 
 ## 2. Multi-part coverage
 
-**Observed weakness:** A question asking for facts from both PDFs shares one retrieval stage. It may retrieve evidence for only one part, or the answer model may omit a part despite receiving both facts.
+**Observed baseline weakness:** A question asking for facts from both PDFs shared one retrieval stage. It could retrieve evidence for only one part, or the answer model could omit a part despite receiving both facts.
 
-For a question within the encoder's token limit, the complete question produces one query vector and one top-k match list across the module. Longer questions can produce multiple match lists, but [question preparation](../src/commands/ask/input_encoder.py) splits by input length rather than deliberately decomposing the request into subquestions. Neither path guarantees evidence for each requested part or each PDF.
+In the baseline, a question within the encoder's token limit produced one query vector and one top-k match list across the module. Longer questions could produce multiple match lists, but encoder preparation split by input length rather than deliberately decomposing the request into subquestions. Neither path guaranteed evidence for each requested part or each PDF. The updated workflow introduces LLM query planning before this encoder preparation.
 
 This creates two separate failure points:
 
@@ -49,7 +51,7 @@ This creates two separate failure points:
 | Retrieval | Selected passages support only part of the question. | Map each requested fact to the actual passage text supplied to generation. |
 | Generation | Both facts are supplied, but the answer omits one. | Compare every requested fact with both the supplied context and final answer. |
 
-The [generation step](../src/commands/ask/generate_answer.py) supplies the original question and deduplicated matched passages in one model invocation. It does not perform a separate completeness check or retrieve again for a missing part.
+The baseline generation step supplied the original question and deduplicated matched passages in one model invocation, without a separate completeness check or further retrieval for missing parts. The updated [generation step](../src/commands/ask/generate_answer.py) groups evidence by focused query and requests a separate numbered answer for each part; completeness still needs evaluation.
 
 ### Recorded example from my testing
 
@@ -90,6 +92,7 @@ For each run, record:
 
 - Date, code revision and any local changes; fixture/store version; encoder name; Ollama model tag/version; generation settings; and retrieval `k`.
 - Exact question, required facts and expected supporting filenames/pages.
+- Query planner output: focused questions and filename scopes, or the clarification request. Check that rewriting preserves every requested fact, constraint and relationship without adding new requests.
 - Ranked matches with scores and passage text, plus the deduplicated context actually supplied to generation.
 - Generated answer, inline citations and returned source references.
 - Separate judgments for retrieval coverage, answer completeness, faithfulness to supplied passages and citation support.
@@ -100,15 +103,27 @@ For answerable questions, record retrieval coverage as supported required facts 
 
 Repeat identical questions to observe generation variability, and retain each result rather than only the best answer. Repeat the individual questions alongside the combined version to see whether coverage changes when requests are combined. Report counts and settings before drawing conclusions about overall quality.
 
-## Planned improvement sequence
+## Improvement approach and implementation
 
-My chosen approach is to address filename targeting first, then make retrieval and answer construction follow the semantic parts of a question:
+I kept filename filtering and refined the semantic-subquestion approach into an intermediary LLM step. This step reuses the selected local Ollama model to rewrite the original question into a structured set of focused retrieval queries. Together with API changes, this lets the pipeline encode and, when necessary, chunk each focused query separately for vector search.
 
-1. **Filename filtering.** When a request explicitly targets a PDF, restrict retrieval candidates to that file within the selected module. This addresses the author-name failure before adding multi-part handling.
-2. **Semantic subquestions.** Identify the distinct information requests in a question, preserving any filename constraint for the relevant part. For the recorded multi-part example, separate textile-quota evasion from whether Felix is stated to be rich. This decomposition should follow meaning rather than token length.
-3. **Per-part retrieval.** Retrieve evidence independently for each subquestion, applying its filename constraint where specified. Keep passages associated with the part they support so one topic cannot consume the entire shared retrieval selection.
-4. **Per-part answer structure.** Give each requested part an explicit answer with its supporting filename/page citations, or state that evidence is missing for that part. Check that every subquestion has a corresponding response before returning the combined answer.
+The current source implements the following flow:
 
-I'll review and evaluate filename filtering as its own increment, then follow with semantic subquestions, per-part retrieval and per-part answer structure. Rerun the recorded failures after the relevant changes and inspect retrieval coverage separately from answer completeness. Increasing `k` alone does not enforce either file targeting or complete answers, and adding an agentic loop does not by itself establish that these weaknesses are resolved.
+1. **Filename filtering.** Explicit PDF names restrict candidate documents within the selected module before planning. Unknown named PDFs produce an error. Focused queries can carry their own filename scopes within the available files.
+2. **Structured LLM query rewriting.** The [query planner](../src/commands/ask/plan_query.py) uses the same selected Ollama model in a separate invocation before answer generation. It returns a validated `QueryPlan`: either `ready` with one to five `FocusedQuery` entries (`question` and `filenames`), or `needs_clarification` with a clarification question. Python validates the response structure and checks filename membership; the LLM is instructed to preserve the original intent, constraints and relationships.
+3. **Focused query encoding and retrieval.** Each rewritten question is passed separately to the encoder. Token-budget chunking still applies if an individual focused question exceeds the encoder limit. Retrieval runs per focused query against its candidate vectors, with `k` matches per encoder chunk. Matches retain their original store row indices and remain grouped by focused query.
+4. **Per-part answer structure.** Generation receives the original question alongside focused questions and their evidence groups. Its prompt requests a separate numbered answer for every part, with supporting citations or an explicit statement of missing evidence. This is an instruction to the model, rather than a programmatic guarantee of completeness.
 
-This is the planned improvement approach; it has not been implemented or validated. The two weaknesses remain open.
+For the recorded multi-part failure, the intended rewrite separates the textile-quota question from whether Felix is stated to be rich. The actual planner output for a rerun has not yet been recorded. Rewriting is intended to produce more focused vector searches; its effect on coverage must be measured rather than inferred from the new structure alone.
+
+### API changes supporting the flow
+
+- `AskResponse` adds `clarification: str | None`. A clarification outcome returns an empty answer and sources without retrieval or answer generation. The CLI prints the clarification question. Calls remain stateless; the caller resubmits the original question with the missing context.
+- `generate_answer()` accepts optional `queries`, aligned with its match groups, to preserve the association between focused questions and evidence. Without `queries`, it retains the single-context path.
+- `ask()` keeps its existing call signature, while `k` now limits matches per focused query's encoder chunk. Callers must handle the clarification outcome as well as an answer.
+
+### Evaluation still needed
+
+Rerun both recorded failures, retaining planner output, ranked passages and the final answer. Inspect filename targeting, rewrite fidelity, per-part retrieval coverage and answer completeness separately. Also exercise clarification outcomes and invalid planner responses. Increasing `k` alone does not enforce either file targeting or complete answers, and the intermediary planning call does not introduce a dynamic agent tool loop.
+
+Filename filtering, structured query rewriting and grouped generation are present in the inspected source. Their effectiveness against the two weaknesses has not yet been demonstrated by recorded post-change results.
