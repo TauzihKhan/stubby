@@ -8,13 +8,24 @@ University modules often have their own assumptions, conventions and expected me
 
 - Module-specific PDF ingestion and vector search using FAISS and local encodings.
 - Teacher mode for concept explanations, questions and homework assistance.
-- Support for local Ollama and OpenAI-hosted models, with supplementary web search.
+- Support for local Ollama models, with supplementary web search.
 - Python API and command-line interface.
 - Mathematical and visual lecture content extraction, with future multimodal question inputs.
 - Future Note Taker and Exam Prep modes.
 
 ## Development status
 
-Stubby is under active development. The first milestone focuses on learning and building a reliable ingestion and vector retrieval pipeline, including mathematical and visual lecture content. The Teacher MVP follows in the second milestone.
+Stubby is under active development. Development starts with basic multi-module RAG using text-based lecture ingestion and direct question answering. The second milestone adds an agent loop and tools, and the third adds multimodal knowledge base ingestion.
 
 The project's technology stack includes Python, LangChain, FAISS, Sentence Transformers and PyMuPDF.
+
+## Dependencies
+
+Install into the project's virtual environment:
+
+```bash
+uv pip install --python .venv/bin/python -r requirements.txt
+```
+
+The requirements select CPU-only PyTorch for the Intel development machine,
+avoiding unused NVIDIA/CUDA dependencies. Local text encoding runs on the CPU.

@@ -4,13 +4,15 @@ langchain-core
 langchain-text-splitters
 
 # Local encodings and vector search
+# CPU-only PyTorch for this Intel machine; avoid NVIDIA/CUDA dependencies.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
 numpy
 sentence-transformers
 faiss-cpu
 
-# Agent orchestration and model providers
+# Agent orchestration and local chat models
 langchain>=1,<2
-langchain-openai
 langchain-ollama
 
 # Web search
