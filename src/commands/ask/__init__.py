@@ -1,7 +1,5 @@
 """Agent entry point, currently delegating to the existing RAG workflow."""
 
-from collections.abc import Sequence
-
 from src.commands.ask.dataclasses import AskResponse, SourceReference
 
 __all__ = ["AskResponse", "SourceReference", "ask"]
@@ -11,7 +9,6 @@ def ask(
     question: str,
     module: str,
     model: str,
-    modes: Sequence[str] | None = None,
     *,
     k: int = 5,
 ) -> AskResponse:
@@ -21,7 +18,6 @@ def ask(
         question: Original question to clarify or answer.
         module: Selected module directory name under data/.
         model: Local Ollama model used for planning and answer generation.
-        modes: Optional mode selection; only Teacher is currently supported.
         k: Positive maximum matches per focused query's encoder chunk.
 
     Returns:
@@ -33,4 +29,4 @@ def ask(
     """
     from src.tools.rag import module_qa_tool
 
-    return module_qa_tool(question, module, model, modes=modes, k=k)
+    return module_qa_tool(question, module, model, k=k)

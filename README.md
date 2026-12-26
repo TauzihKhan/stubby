@@ -55,7 +55,6 @@ Upload copies immediate PDF files into `data/CS2040/raw/`, preserving the origin
 
 Ask requires both raw PDFs and a complete existing store. Ollama asks for clarification or produces up to five focused queries. Stubby retrieves up to five matches per query chunk by default, respecting named PDF constraints, then sends the original question and grouped evidence to Ollama. When clarification is needed, resubmit the question with the missing details. Otherwise, Stubby prints the answer followed by unique filename/page references under `Sources:`. These references identify supplied evidence; they do not verify the model's claims or citations. Ask never rebuilds the store or checks whether raw files have changed; upload again to refresh it.
 
-Only the basic Teacher selection is accepted, with or without `--teacher`. The CLI advertises `--exam` and `--notetaker`, but selecting either currently returns an error.
 
 ## Python API
 

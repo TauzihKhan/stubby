@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+from langchain.tools import tool
 from langchain_core.documents import Document
 
 from src.commands.ask.dataclasses import AskResponse, SourceReference
@@ -15,6 +16,8 @@ from src.tools.rag.match_k_best import match_k_best
 from src.tools.rag.plan_query import plan_query
 from src.utils.encoder_model import DEFAULT_MODEL_NAME
 
+RAG_MODEL_NAME = "mistral"
+
 # Quoted forms allow spaces. Single quotes must not touch a word, so that
 # apostrophes (as in "What's") are not read as opening quotes.
 _PDF_REFERENCE = re.compile(
@@ -24,14 +27,13 @@ _PDF_REFERENCE = re.compile(
 )
 
 
-def module_qa_tool(
+@tool(parse_docstring=True)
+def answer_module_question(
     question: str,
     module: str,
-    model: str,
-    modes: Sequence[str] | None = None,
     *,
     k: int = 5,
-) -> AskResponse:
+) -> str:
     """Answer a question using the selected module's uploaded PDF materials.
 
     Use this tool for facts, explanations and comparisons that depend on the
@@ -54,22 +56,38 @@ def module_qa_tool(
     Args:
         question: Original question passed unchanged to answer generation.
         module: Explicit module directory name under data/.
-        model: Local Ollama model used for planning and answer generation,
-            independent of the text encoder.
-        modes: Optional mode selection. Only the basic Teacher workflow is
-            available; mode-specific agent guidance and tools are not yet added.
         k: Positive maximum matches per focused query's encoder chunk.
 
     Returns:
-        Answer text and retrieved references, or a clarification question with an
-        empty answer and no sources. Each call is stateless; resubmit the original
-        question with the missing context when clarification is requested.
+        Plain text containing the answer and a Sources list of filenames/pages,
+        or a clarification question prefixed with "Clarification required:".
 
     Raises:
-        ValueError: If input, mode selection, module materials, store or query plan
+        ValueError: If input, module materials, store or query plan
             is invalid, or a named PDF has no indexed chunks in this module.
         OSError: If module directories or store files cannot be read.
     """
+    response = module_qa_tool(question, module, model=RAG_MODEL_NAME, k=k)
+    if response.clarification is not None:
+        return f"Clarification required: {response.clarification}"
+
+    if not response.sources:
+        return response.answer
+
+    sources = "\n".join(
+        f"- {source.filename}, p. {source.page}" for source in response.sources
+    )
+    return f"{response.answer}\n\nSources:\n{sources}"
+
+
+def module_qa_tool(
+    question: str,
+    module: str,
+    model: str,
+    *,
+    k: int = 5,
+) -> AskResponse:
+    """Run the RAG workflow and return a typed answer or clarification response."""
     if not question.strip():
         raise ValueError("Question must contain nonblank text.")
     if not module.strip() or module in {".", ".."} or "/" in module or "\\" in module:
@@ -78,8 +96,6 @@ def module_qa_tool(
         raise ValueError("Chat model name must not be blank.")
     if k <= 0:
         raise ValueError("Number of matches k must be greater than zero.")
-    if modes is not None and any(mode != "teacher" for mode in modes):
-        raise ValueError("Only the basic Teacher workflow is currently available.")
 
     store_dir = _find_store_dir(module)
     index, documents = load_vector_store(store_dir, model_name=DEFAULT_MODEL_NAME)

@@ -23,3 +23,11 @@ modules live alongside its entry point in `rag/`.
 The ask command currently calls this function directly. The tool retains the
 existing planning and answer generation steps; an agent loop, tool registration
 and a retrieval-only result interface are separate increments.
+
+`answer_module_question` is the LangChain `@tool` wrapper clients can bind or
+invoke with a dictionary of arguments. Its docstring supplies the tool description
+and argument descriptions. It calls `module_qa_tool` and returns plain text: the
+answer followed by a Sources list, or a labelled clarification question. The
+existing ask API continues to use the typed workflow directly. The tool accepts
+`question`, `module` and optional `k`; its local model is fixed by `RAG_MODEL_NAME`
+(currently `mistral`). Model and mode selection are not tool arguments.

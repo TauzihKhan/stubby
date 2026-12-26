@@ -9,4 +9,4 @@ Upload owns ingestion and store updates. Ask is the agent entry point and curren
 ## Data flow
 
 - Upload takes a module and source directory, copies PDFs and rebuilds the module store from its raw materials.
-- Ask forwards the question, module, local model, modes and match limit to the RAG tool and returns its response unchanged. Tool selection and an agent execution loop are not implemented yet.
+- Ask forwards the question, module, local model and match limit to the RAG tool and returns its response unchanged. Tool selection and an agent execution loop are not implemented yet.

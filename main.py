@@ -24,17 +24,11 @@ def main() -> int:
     ask_parser = commands.add_parser("ask", help="Ask a module question.")
     ask_parser.add_argument("--module", required=True, help="Module identifier.")
     ask_parser.add_argument("--model", required=True, help="Local Ollama model name.")
-    ask_parser.add_argument("--teacher", action="store_true")
-    ask_parser.add_argument("--exam", action="store_true")
-    ask_parser.add_argument("--notetaker", action="store_true")
     ask_parser.add_argument("question", metavar="QUESTION")
     args = parser.parse_args()
 
     try:
         if args.command == "ask":
-            modes = [
-                mode for mode in ("teacher", "exam", "notetaker") if getattr(args, mode)
-            ]
             print("Thinking...", flush=True)
 
             # Remove log messages
@@ -49,7 +43,6 @@ def main() -> int:
                     question=args.question,
                     module=args.module,
                     model=args.model,
-                    modes=modes or None,
                 )
 
             agent_answer = response.answer
