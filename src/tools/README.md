@@ -9,3 +9,15 @@ Each tool owns its inputs, operation and results. The execution harness controls
 ## Data flow
 
 The harness passes a focused query and module context to retrieval. Retrieved passages and their source references return to the agent, which can use that evidence to answer a question or request a practice set. The question set creator returns the generated questions to the loop.
+
+## Current RAG tool
+
+`rag/rag_search_tool` (imported from `src.tools.rag`) exposes the existing fixed
+RAG workflow. It validates the request and module store, plans focused queries,
+encodes them, retrieves matches and generates an answer. It returns `AskResponse`
+with an answer and source references, or a clarification request. Its helper
+modules live alongside its entry point in `rag/`.
+
+The ask command currently calls this function directly. The tool retains the
+existing planning and answer generation steps; an agent loop, tool registration
+and a retrieval-only result interface are separate increments.

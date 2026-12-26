@@ -36,7 +36,7 @@ The expected answer is **Felix**, supported by `policy.pdf`, page 1 (the existin
 
 ### Why filename targeting can fail
 
-The baseline ask workflow passed question encodings and all module vectors to the matcher without a filename filter. The filename in the question was part of the query text, rather than an enforced constraint on candidate documents. A request that sounded file-specific could therefore receive passages from another PDF. Filename filtering is now present in the [ask workflow](../src/commands/ask/__init__.py); regression results remain to be recorded.
+The baseline ask workflow passed question encodings and all module vectors to the matcher without a filename filter. The filename in the question was part of the query text, rather than an enforced constraint on candidate documents. A request that sounded file-specific could therefore receive passages from another PDF. Filename filtering is now present in the [ask workflow](../src/tools/rag/__init__.py); regression results remain to be recorded.
 
 For evaluation, inspect whether the retrieved passage contains the requested fact from the named file, then check the answer and its citation. Merely seeing `policy.pdf` in the returned source list does not establish that the relevant passage was retrieved.
 
@@ -53,7 +53,7 @@ This creates two separate failure points:
 | Retrieval | Selected passages support only part of the question. | Map each requested fact to the actual passage text supplied to generation. |
 | Generation | Both facts are supplied, but the answer omits one. | Compare every requested fact with both the supplied context and final answer. |
 
-The baseline generation step supplied the original question and deduplicated matched passages in one model invocation, without a separate completeness check or further retrieval for missing parts. The updated [generation step](../src/commands/ask/generate_answer.py) groups evidence by focused query and requests a separate numbered answer for each part; completeness still needs evaluation.
+The baseline generation step supplied the original question and deduplicated matched passages in one model invocation, without a separate completeness check or further retrieval for missing parts. The updated [generation step](../src/tools/rag/generate_answer.py) groups evidence by focused query and requests a separate numbered answer for each part; completeness still needs evaluation.
 
 ### Recorded example from my testing
 
@@ -112,7 +112,7 @@ I kept filename filtering and refined the semantic-subquestion approach into an 
 The current source implements the following flow:
 
 1. **Filename filtering.** Explicit PDF names restrict candidate documents within the selected module before planning. Unknown named PDFs produce an error. Focused queries can carry their own filename scopes within the available files.
-2. **Structured LLM query rewriting.** The [query planner](../src/commands/ask/plan_query.py) uses the same selected Ollama model in a separate invocation before answer generation. It returns a validated `QueryPlan`: either `ready` with one to five `FocusedQuery` entries (`question` and `filenames`), or `needs_clarification` with a clarification question. Python validates the response structure and checks filename membership; the LLM is instructed to preserve the original intent, constraints and relationships.
+2. **Structured LLM query rewriting.** The [query planner](../src/tools/rag/plan_query.py) uses the same selected Ollama model in a separate invocation before answer generation. It returns a validated `QueryPlan`: either `ready` with one to five `FocusedQuery` entries (`question` and `filenames`), or `needs_clarification` with a clarification question. Python validates the response structure and checks filename membership; the LLM is instructed to preserve the original intent, constraints and relationships.
 3. **Focused query encoding and retrieval.** Each rewritten question is passed separately to the encoder. Token-budget chunking still applies if an individual focused question exceeds the encoder limit. Retrieval runs per focused query against its candidate vectors, with `k` matches per encoder chunk. Matches retain their original store row indices and remain grouped by focused query.
 4. **Per-part answer structure.** Generation receives the original question alongside focused questions and their evidence groups. Its prompt requests a separate numbered answer for every part, with supporting citations or an explicit statement of missing evidence. This is an instruction to the model, rather than a programmatic guarantee of completeness.
 
