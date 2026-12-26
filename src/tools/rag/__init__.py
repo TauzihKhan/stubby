@@ -2,17 +2,17 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
 from langchain_core.documents import Document
 
+from src.commands.ask.dataclasses import AskResponse, SourceReference
+from src.commands.upload.copy import DATA_DIR
+from src.commands.upload.index_vector_store import load_vector_store
 from src.tools.rag.generate_answer import generate_answer
 from src.tools.rag.input_encoder import encode_question
 from src.tools.rag.match_k_best import match_k_best
 from src.tools.rag.plan_query import plan_query
-from src.commands.upload.copy import DATA_DIR
-from src.commands.upload.index_vector_store import load_vector_store
 from src.utils.encoder_model import DEFAULT_MODEL_NAME
 
 # Quoted forms allow spaces. Single quotes must not touch a word, so that
@@ -24,36 +24,7 @@ _PDF_REFERENCE = re.compile(
 )
 
 
-@dataclass(slots=True)
-class SourceReference:
-    """Identify a retrieved source page.
-
-    Attributes:
-        filename: Original PDF filename from the stored document metadata.
-        page: One-based page number within the PDF.
-    """
-
-    filename: str
-    page: int
-
-
-@dataclass(slots=True)
-class AskResponse:
-    """Represent either a generated answer or a request for missing context.
-
-    Attributes:
-        answer: Generated answer text, empty when clarification is required.
-        sources: Unique retrieved source pages, empty for clarification responses.
-            These identify supplied evidence rather than verified citations.
-        clarification: Follow-up question from the planner, or None for an answer.
-    """
-
-    answer: str
-    sources: list[SourceReference]
-    clarification: str | None = None
-
-
-def rag_search_tool(
+def module_qa_tool(
     question: str,
     module: str,
     model: str,
@@ -61,13 +32,24 @@ def rag_search_tool(
     *,
     k: int = 5,
 ) -> AskResponse:
-    """Plan a question, then clarify or retrieve evidence and generate an answer.
+    """Answer a question using the selected module's uploaded PDF materials.
 
-    Require uploaded raw PDFs and an existing store before loading any models.
-    Retrieval uses matrix scoring and heap selection from match_k_best().
-    Explicit PDF filenames restrict candidate chunks before scoring. Names are
-    case-insensitive; quote or backtick filenames containing spaces.
-    Encoder and Ollama errors propagate to the caller.
+    Use this tool for facts, explanations and comparisons that depend on the
+    module's teaching materials or case studies. It plans focused searches,
+    retrieves relevant passages and generates an answer with source references.
+    It searches only the selected module's existing store, without web access.
+
+    Supply a self-contained question with any relevant context. To restrict the
+    search to particular PDFs, include their filenames in the question; quote
+    filenames containing spaces. Filename matching is case-insensitive.
+
+    The result contains either an answer and retrieved filename/page references,
+    or a clarification question to relay to the student. References identify
+    retrieved evidence, not independently verified claims. Each call is stateless;
+    include the original request and any clarification in a subsequent call.
+
+    Materials must already be uploaded and indexed. This tool does not upload
+    files or rebuild the store. Encoder and Ollama errors propagate to the caller.
 
     Args:
         question: Original question passed unchanged to answer generation.

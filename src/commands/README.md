@@ -4,7 +4,7 @@ Commands coordinate application workflows for the CLI and Python callers.
 
 ## Boundaries
 
-Upload owns ingestion and store updates. Ask is the agent entry point and currently delegates to `src.tools.rag.rag_search_tool`. The RAG tool owns question preparation, retrieval and answering. Both use shared infrastructure for text processing and encoding.
+Upload owns ingestion and store updates. Ask is the agent entry point and currently delegates to `src.tools.rag.module_qa_tool`. Ask owns its public response types (`AskResponse` and `SourceReference`) in `ask/dataclasses.py`. The RAG tool owns question preparation, retrieval and answering. Both use shared infrastructure for text processing and encoding.
 
 ## Data flow
 

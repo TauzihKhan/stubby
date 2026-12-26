@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from src.tools.rag import AskResponse, SourceReference, rag_search_tool
+from src.commands.ask.dataclasses import AskResponse, SourceReference
 
 __all__ = ["AskResponse", "SourceReference", "ask"]
 
@@ -31,4 +31,6 @@ def ask(
         ValueError: If inputs, module materials, store or query plan are invalid.
         OSError: If module directories or store files cannot be read.
     """
-    return rag_search_tool(question, module, model, modes=modes, k=k)
+    from src.tools.rag import module_qa_tool
+
+    return module_qa_tool(question, module, model, modes=modes, k=k)
