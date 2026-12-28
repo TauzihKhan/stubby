@@ -12,7 +12,7 @@ The harness passes a focused query and module context to retrieval. Retrieved pa
 
 ## Current RAG tool
 
-`rag/module_qa_tool` (imported from `src.tools.rag`) exposes the existing fixed
+`rag/_module_qa_tool` (imported from `src.tools.rag`) exposes the existing fixed
 RAG workflow. It validates the request and module store, plans focused queries,
 encodes them, retrieves matches and generates an answer. It returns `AskResponse`
 with an answer and source references, or a clarification request. The response
@@ -20,14 +20,21 @@ types are defined in `src.commands.ask.dataclasses` and remain importable from
 `src.commands.ask`. Its helper
 modules live alongside its entry point in `rag/`.
 
-The ask command currently calls this function directly. The tool retains the
-existing planning and answer generation steps; an agent loop, tool registration
-and a retrieval-only result interface are separate increments.
+The ask execution loop calls the `answer_module_question` wrapper. The tool retains the
+existing planning and answer generation steps; a retrieval-only result interface and additional tools are separate increments.
 
 `answer_module_question` is the LangChain `@tool` wrapper clients can bind or
 invoke with a dictionary of arguments. Its docstring supplies the tool description
-and argument descriptions. It calls `module_qa_tool` and returns plain text: the
+and argument descriptions. It calls `_module_qa_tool` and returns plain text: the
 answer followed by a Sources list, or a labelled clarification question. The
-existing ask API continues to use the typed workflow directly. The tool accepts
+ask loop receives the typed response as a LangChain artifact alongside model-facing
+text. Dictionary `.invoke()` calls still return plain text. The tool accepts
 `question`, `module` and optional `k`; its local model is fixed by `RAG_MODEL_NAME`
 (currently `mistral`). Model and mode selection are not tool arguments.
+
+## Module search scaffold
+
+`module_search` in `module_search.py` accepts a question and returns plain text
+with one fixed module (`CS2040`) and an explanation of the placeholder selection. It does not match the question or inspect module data.
+The scaffold is available for direct invocation and is not currently registered
+with the execution loop. The result does not change the caller's selected module.
