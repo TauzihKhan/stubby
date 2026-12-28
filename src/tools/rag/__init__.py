@@ -27,13 +27,13 @@ _PDF_REFERENCE = re.compile(
 )
 
 
-@tool(parse_docstring=True)
+@tool(parse_docstring=True, response_format="content_and_artifact")
 def answer_module_question(
     question: str,
     module: str,
     *,
     k: int = 5,
-) -> str:
+) -> tuple[str, AskResponse]:
     """Answer a question using the selected module's uploaded PDF materials.
 
     Use this tool for facts, explanations and comparisons that depend on the
@@ -59,28 +59,28 @@ def answer_module_question(
         k: Positive maximum matches per focused query's encoder chunk.
 
     Returns:
-        Plain text containing the answer and a Sources list of filenames/pages,
-        or a clarification question prefixed with "Clarification required:".
+        Plain text for the model plus the typed response as an internal artifact.
+        The text contains the answer and sources, or a clarification question.
 
     Raises:
         ValueError: If input, module materials, store or query plan
             is invalid, or a named PDF has no indexed chunks in this module.
         OSError: If module directories or store files cannot be read.
     """
-    response = module_qa_tool(question, module, model=RAG_MODEL_NAME, k=k)
+    response = _module_qa_tool(question, module, model=RAG_MODEL_NAME, k=k)
     if response.clarification is not None:
-        return f"Clarification required: {response.clarification}"
+        return f"Clarification required: {response.clarification}", response
 
     if not response.sources:
-        return response.answer
+        return response.answer, response
 
     sources = "\n".join(
         f"- {source.filename}, p. {source.page}" for source in response.sources
     )
-    return f"{response.answer}\n\nSources:\n{sources}"
+    return f"{response.answer}\n\nSources:\n{sources}", response
 
 
-def module_qa_tool(
+def _module_qa_tool(
     question: str,
     module: str,
     model: str,
