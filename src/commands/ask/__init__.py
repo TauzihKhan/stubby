@@ -83,12 +83,15 @@ def ask(
         actions = ["clarify", "unsupported", "answer" if results else "greet"]
         if turn < _MAX_ROUNDS - 1:
             actions = [*TOOLS, *actions]
+
         action_type = Enum("Action", {action: action for action in actions}, type=str)
         schema = create_model(
             "ToolDecision", __base__=Decision, action=(action_type, ...)
         )
+
         agent = chat_model.with_structured_output(schema, method="json_schema")
         context = f"Student question: {question}"
+
         for result in results:
             context += f"\n\nResult from {result.name}:\n{result.content}"
         if turn == _MAX_ROUNDS - 1:
@@ -99,6 +102,7 @@ def ask(
                 [SystemMessage(content=system_prompt), HumanMessage(content=context)]
             )
         )
+
         if decision.action == "greet":
             return AskResponse(answer="Hi! What would you like to study?", sources=[])
         if decision.action == "unsupported":
@@ -112,10 +116,12 @@ def ask(
 
         if decision.action not in TOOLS:
             raise ValueError(f"Unknown tool requested: {decision.action}")
+
         selected_tool = TOOLS[decision.action]
         query = question if not results else decision.text
         arguments = _tool_arguments(selected_tool, chat_model, query, context)
         fields = cast(type[BaseModel], selected_tool.get_input_schema()).model_fields
+
         for name, value in {"module": module, "k": k}.items():
             if name in fields:
                 arguments[name] = value
