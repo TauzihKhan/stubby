@@ -1,12 +1,11 @@
 """Run a bounded local model loop with available study tools."""
 
-from enum import Enum
 from typing import cast
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import BaseTool
 from langchain_ollama import ChatOllama
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field
 
 from src.commands.ask.dataclasses import AskResponse, SourceReference
 from src.utils.validation import validate_question
@@ -75,21 +74,11 @@ def ask(
         f"{_SYSTEM_PROMPT}\n\nAvailable tools:\n{tool_descriptions or 'None'}"
     )
     chat_model = ChatOllama(model=model, temperature=0)
+    agent = chat_model.with_structured_output(Decision, method="json_schema")
     results = []
     sources: dict[tuple[str, int], SourceReference] = {}
 
     for turn in range(_MAX_ROUNDS):
-        # Only a completed tool call unlocks a factual answer.
-        actions = ["clarify", "unsupported", "answer" if results else "greet"]
-        if turn < _MAX_ROUNDS - 1:
-            actions = [*TOOLS, *actions]
-
-        action_type = Enum("Action", {action: action for action in actions}, type=str)
-        schema = create_model(
-            "ToolDecision", __base__=Decision, action=(action_type, ...)
-        )
-
-        agent = chat_model.with_structured_output(schema, method="json_schema")
         context = f"Student question: {question}"
 
         for result in results:
@@ -104,12 +93,16 @@ def ask(
         )
 
         if decision.action == "greet":
+            if results:
+                raise ValueError("A greeting is only allowed before using tools.")
             return AskResponse(answer="Hi! What would you like to study?", sources=[])
         if decision.action == "unsupported":
             return AskResponse(answer=decision.text, sources=[])
         if decision.action == "clarify":
             return AskResponse(answer="", sources=[], clarification=decision.text)
         if decision.action == "answer":
+            if not results:
+                raise ValueError("An answer requires a completed tool call first.")
             return AskResponse(answer=decision.text, sources=list(sources.values()))
         if turn == _MAX_ROUNDS - 1:
             break

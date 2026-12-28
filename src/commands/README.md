@@ -11,10 +11,11 @@ their operations; shared utilities provide validation, splitting and encoding.
 ## Data flow
 
 - Upload copies PDFs and rebuilds the module store from its raw materials.
-- Ask registers tools by name. That registry supplies tool descriptions and the
-  allowed actions in the structured `Decision(action, text)` schema, alongside
-  `answer` and `clarify`. Add another compatible tool to the registry to make it
-  available without changing dispatch branches.
+- Ask registers tools by name and supplies their descriptions to the prompt.
+  The model uses the fixed `Decision(action, text)` schema. Python rejects unknown
+  actions and answers without a completed tool call. Greetings are accepted only
+  before tool results. Add compatible tools to the registry without changing
+  dispatch branches.
 - Each turn supplies the original question and previous results to the model.
   The loop dispatches the chosen action and passes only the declared inputs from
   question text, the selected module and k. Module and k stay under application
