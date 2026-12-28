@@ -34,12 +34,16 @@ def answer_module_question(
     *,
     k: int = 5,
 ) -> tuple[str, AskResponse]:
-    """Answer a question using the selected module's uploaded PDF materials.
+    """Answer a question on a specified module using its uploaded materials.
 
-    Use this tool for facts, explanations and comparisons that depend on the
-    module's teaching materials or case studies. It plans focused searches,
-    retrieves relevant passages and generates an answer with source references.
-    It searches only the selected module's existing store, without web access.
+    Use this tool whenever the student asks a study question about a module,
+    including definitions, explanations, comparisons, examples and case facts.
+    Call it even for familiar topics: it answers according to the specified
+    module's materials rather than general knowledge. For example, use it for
+    "How does my lecturer define overfitting?" with the selected module.
+
+    It searches the specified module's existing store and returns an answer with
+    filename/page references, or a clarification question. It has no web access.
 
     Supply a self-contained question with any relevant context. To restrict the
     search to particular PDFs, include their filenames in the question; quote
@@ -55,7 +59,7 @@ def answer_module_question(
 
     Args:
         question: Original question passed unchanged to answer generation.
-        module: Explicit module directory name under data/.
+        module: Identifier of the module whose materials should answer the question.
         k: Positive maximum matches per focused query's encoder chunk.
 
     Returns:
