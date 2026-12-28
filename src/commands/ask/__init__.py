@@ -1,6 +1,7 @@
 """Run a bounded local model loop with available study tools."""
 
-from typing import Literal
+from enum import Enum
+from typing import cast
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import BaseTool
@@ -82,8 +83,9 @@ def ask(
         actions = ["clarify", "unsupported", "answer" if results else "greet"]
         if turn < _MAX_ROUNDS - 1:
             actions = [*TOOLS, *actions]
+        action_type = Enum("Action", {action: action for action in actions}, type=str)
         schema = create_model(
-            "ToolDecision", __base__=Decision, action=(Literal[tuple(actions)], ...)
+            "ToolDecision", __base__=Decision, action=(action_type, ...)
         )
         agent = chat_model.with_structured_output(schema, method="json_schema")
         context = f"Student question: {question}"
@@ -92,8 +94,10 @@ def ask(
         if turn == _MAX_ROUNDS - 1:
             context += "\nFinish now. Choose answer, clarify or unsupported."
 
-        decision = agent.invoke(
-            [SystemMessage(content=system_prompt), HumanMessage(content=context)]
+        decision = Decision.model_validate(
+            agent.invoke(
+                [SystemMessage(content=system_prompt), HumanMessage(content=context)]
+            )
         )
         if decision.action == "greet":
             return AskResponse(answer="Hi! What would you like to study?", sources=[])
@@ -111,7 +115,7 @@ def ask(
         selected_tool = TOOLS[decision.action]
         query = question if not results else decision.text
         arguments = _tool_arguments(selected_tool, chat_model, query, context)
-        fields = selected_tool.get_input_schema().model_fields
+        fields = cast(type[BaseModel], selected_tool.get_input_schema()).model_fields
         for name, value in {"module": module, "k": k}.items():
             if name in fields:
                 arguments[name] = value
@@ -134,7 +138,7 @@ def _tool_arguments(
     tool: BaseTool, model: ChatOllama, query: str, context: str
 ) -> dict:
     """Use the tool's public schema, skipping extraction for simple requests."""
-    inputs = tool.tool_call_schema
+    inputs = cast(type[BaseModel], tool.tool_call_schema)
     if not inputs.model_fields:
         return {}
     if set(inputs.model_fields) == {"question"}:
@@ -149,4 +153,4 @@ def _tool_arguments(
             HumanMessage(content=f"{context}\nCurrent request: {query}"),
         ]
     )
-    return request.model_dump()
+    return inputs.model_validate(request).model_dump()
