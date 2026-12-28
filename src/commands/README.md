@@ -4,11 +4,23 @@ Commands coordinate application workflows for the CLI and Python callers.
 
 ## Boundaries
 
-Upload owns ingestion and store updates. Ask owns a simple, five-turn local model execution loop with tools registered by name. Ask owns its public response types (`AskResponse` and `SourceReference`) in `ask/dataclasses.py`. The RAG tool owns question preparation, retrieval and answering. Both use shared infrastructure for text processing and encoding.
+Upload owns ingestion and store updates. Ask owns the five-turn structured
+execution loop and its public response types in `ask/dataclasses.py`. Tools own
+their operations; shared utilities provide validation, splitting and encoding.
 
 ## Data flow
 
-- Upload takes a module and source directory, copies PDFs and rebuilds the module store from its raw materials.
-- Ask binds the available tools to the selected Ollama model and keeps request-local message history. It executes requested calls, appends tool results and repeats until a final answer or the five-turn limit. The fifth turn uses the model without bound tools to summarize existing results; no calls from that turn are executed. The selected module and k override model-supplied arguments only for tools declaring those inputs. Unknown tools and processing failures raise errors.
-- The module Q&A tool is currently registered; the module search scaffold is not enabled in the loop. Plain tool results are passed back to the model without requiring response artifacts.
-- The Q&A tool supplies plain text to the model and a typed response artifact to the loop. Ask collects unique source pages across calls and returns clarification immediately when requested. The tool retains its fixed `mistral` model; the CLI model selects the outer agent.
+- Upload copies PDFs and rebuilds the module store from its raw materials.
+- Ask registers tools by name. That registry supplies tool descriptions and the
+  allowed actions in the structured `Decision(action, text)` schema, alongside
+  `answer` and `clarify`. Add another compatible tool to the registry to make it
+  available without changing dispatch branches.
+- Each turn supplies the original question and previous results to the model.
+  The loop dispatches the chosen action and passes only the declared inputs from
+  question text, the selected module and k. Module and k stay under application
+  control. The first tool request receives the original question text.
+- The available tools are module Q&A and document listing. Listing returns plain
+  text without an artifact. Q&A also returns a typed artifact, allowing the loop
+  to collect unique source pages. Clarification is an agent action.
+- The fifth turn must answer or clarify; no tool runs on that turn. Calls are
+  stateless. Tool errors and an exhausted turn limit propagate to the caller.

@@ -12,7 +12,7 @@ from src.commands.upload.embedder import encode_documents
 from src.commands.upload.index_vector_store import save_vector_store
 from src.commands.upload.loader import load_pdf_text
 from src.utils.encoder_model import DEFAULT_MODEL_NAME
-from src.validation import validate_module
+from src.utils.validation import validate_module
 
 
 def upload(module: str, source_dir: Path) -> bool:

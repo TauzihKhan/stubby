@@ -17,7 +17,7 @@ from src.tools.rag.input_encoder import encode_question
 from src.tools.rag.match_k_best import match_k_best
 from src.tools.rag.plan_query import plan_query
 from src.utils.encoder_model import DEFAULT_MODEL_NAME
-from src.validation import validate_question
+from src.utils.validation import validate_question
 
 RAG_MODEL_NAME = "mistral"
 

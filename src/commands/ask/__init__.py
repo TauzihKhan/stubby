@@ -4,17 +4,17 @@ from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
-from src.validation import validate_question
 from src.commands.ask.dataclasses import AskResponse, SourceReference
+from src.utils.validation import validate_question
 
 __all__ = ["AskResponse", "SourceReference", "ask"]
 
 _MAX_ROUNDS = 5
 _SYSTEM_PROMPT = """You are Stubby, a study assistant. Choose one action.
-For study questions, use answer_module_question first. Put the original
-question in text. The module is selected and all files are searched by default.
+Choose a tool using its description. Put the question or focused request in text.
+The module is selected by the application.
 Use clarify only when the student's intent is unclear. Answer greetings directly.
 
 After a search, use answer with the supported facts and inline PDF citations.
@@ -23,7 +23,7 @@ different query when useful or say what you could not verify. Never guess."""
 
 
 class Decision(BaseModel):
-    action: Literal["answer_module_question", "answer", "clarify"]
+    action: str
     text: str = Field(min_length=1)
 
 
@@ -51,12 +51,24 @@ def ask(
             unsupported, the final answer is blank, or the turn limit is reached.
         OSError: If module directories or store files cannot be read.
     """
+    from src.tools.list_documents import list_documents
     from src.tools.rag import answer_module_question
 
     validate_question(question, module, model, k)
 
+    tools = {tool.name: tool for tool in [answer_module_question, list_documents]}
+    # Keep the model's allowed actions in sync with the registered tools.
+    decision_schema = create_model(
+        "ToolDecision",
+        __base__=Decision,
+        action=(Literal[tuple([*tools, "answer", "clarify"])], ...),
+    )
+    tool_descriptions = "\n".join(
+        f"{tool.name}: {tool.description}" for tool in tools.values()
+    )
+    system_prompt = f"{_SYSTEM_PROMPT}\n\nAvailable tools:\n{tool_descriptions}"
     agent = ChatOllama(model=model, temperature=0).with_structured_output(
-        Decision, method="json_schema"
+        decision_schema, method="json_schema"
     )
     results = []
     sources: dict[tuple[str, int], SourceReference] = {}
@@ -69,7 +81,7 @@ def ask(
             context += "\nFinish now. Choose answer or clarify."
 
         decision = agent.invoke(
-            [SystemMessage(content=_SYSTEM_PROMPT), HumanMessage(content=context)]
+            [SystemMessage(content=system_prompt), HumanMessage(content=context)]
         )
         if decision.action == "clarify":
             return AskResponse(answer="", sources=[], clarification=decision.text)
@@ -78,17 +90,27 @@ def ask(
         if turn == _MAX_ROUNDS - 1:
             break
 
+        if decision.action not in tools:
+            raise ValueError(f"Unknown tool requested: {decision.action}")
+        selected_tool = tools[decision.action]
         # Preserve the original request before allowing focused retries.
         query = question if not results else decision.text
+        context_arguments = {"question": query, "module": module, "k": k}
+        arguments = {
+            name: value
+            for name, value in context_arguments.items()
+            if name in selected_tool.get_input_schema().model_fields
+        }
         call = {
             "type": "tool_call",
             "id": str(turn),
             "name": decision.action,
-            "args": {"question": query, "module": module, "k": k},
+            "args": arguments,
         }
-        result = answer_module_question.invoke(call)
+        result = selected_tool.invoke(call)
         results.append(result)
-        for source in result.artifact.sources:
-            sources[(source.filename, source.page)] = source
+        if isinstance(result.artifact, AskResponse):
+            for source in result.artifact.sources:
+                sources[(source.filename, source.page)] = source
 
     raise ValueError(f"Agent reached its {_MAX_ROUNDS}-turn limit without an answer.")
