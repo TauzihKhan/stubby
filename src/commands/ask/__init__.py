@@ -61,8 +61,18 @@ def ask(
     chat_model = ChatOllama(model=model, temperature=0)
     agent = chat_model.bind_tools(list(tools.values()))
     messages = [
-        SystemMessage(content=_SYSTEM_PROMPT),
-        HumanMessage(content=f"Selected module: {module}\n\nQuestion: {question}"),
+        SystemMessage(
+            content=(
+                f"{_SYSTEM_PROMPT}\n\n"
+                f"The application has already selected module {module!r}. "
+                "This is its exact stored identifier, not a topic to infer. "
+                "The student's question is scoped to this module even when it "
+                "does not repeat the identifier. Use this identifier for tool "
+                "arguments named module. Do not ask which module to use or "
+                "invent alternative modules or reading materials."
+            ),
+        ),
+        HumanMessage(content=question),
     ]
     sources: dict[tuple[str, int], SourceReference] = {}
 

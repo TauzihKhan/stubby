@@ -59,7 +59,8 @@ def answer_module_question(
 
     Args:
         question: Original question passed unchanged to answer generation.
-        module: Identifier of the module whose materials should answer the question.
+        module: Exact module identifier supplied by the application, such as
+            EVAL_A or CS2040. Use it directly; do not infer a title from the topic.
         k: Positive maximum matches per focused query's encoder chunk.
 
     Returns:
