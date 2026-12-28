@@ -4,7 +4,7 @@ Utilities provide reusable infrastructure for commands and tools, including text
 
 ## Boundaries
 
-Shared processing and resource management belong here. Commands and tools own their application-specific workflows, and modes own agent behaviour.
+Shared processing and resource management belong here. Commands and tools own their application-specific workflows; the agent harness owns behavioural guidance.
 
 ## Data flow
 

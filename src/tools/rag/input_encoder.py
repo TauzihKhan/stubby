@@ -34,8 +34,6 @@ def encode_question(
             encoder's token limit cannot accommodate the question chunks.
         OSError: If the encoder cannot be downloaded or loaded.
     """
-    if not question.strip():
-        raise ValueError("Question must contain nonblank text.")
     if batch_size <= 0:
         raise ValueError("Encoding batch size must be greater than zero.")
 

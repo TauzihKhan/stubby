@@ -24,30 +24,26 @@ def main() -> int:
     ask_parser = commands.add_parser("ask", help="Ask a module question.")
     ask_parser.add_argument("--module", required=True, help="Module identifier.")
     ask_parser.add_argument("--model", required=True, help="Local Ollama model name.")
-    ask_parser.add_argument("--teacher", action="store_true")
-    ask_parser.add_argument("--exam", action="store_true")
-    ask_parser.add_argument("--notetaker", action="store_true")
     ask_parser.add_argument("question", metavar="QUESTION")
     args = parser.parse_args()
 
     try:
         if args.command == "ask":
-            modes = [
-                mode for mode in ("teacher", "exam", "notetaker") if getattr(args, mode)
-            ]
             print("Thinking...", flush=True)
 
-            # Remove log messages
-            with open(os.devnull, "w") as quiet_output:
-                with redirect_stdout(quiet_output), redirect_stderr(quiet_output):
-                    from src.commands.ask import ask
+            # # Remove log messages
+            # with (
+            #     open(os.devnull, "w") as quiet_output,
+            #     redirect_stdout(quiet_output),
+            #     redirect_stderr(quiet_output),
+            # ):
+            from src.commands.ask import ask
 
-                    response = ask(
-                        question=args.question,
-                        module=args.module,
-                        model=args.model,
-                        modes=modes or None,
-                    )
+            response = ask(
+                question=args.question,
+                module=args.module,
+                model=args.model,
+            )
 
             agent_answer = response.answer
             agent_sources = response.sources
