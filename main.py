@@ -31,19 +31,19 @@ def main() -> int:
         if args.command == "ask":
             print("Thinking...", flush=True)
 
-            # Remove log messages
-            with (
-                open(os.devnull, "w") as quiet_output,
-                redirect_stdout(quiet_output),
-                redirect_stderr(quiet_output),
-            ):
-                from src.commands.ask import ask
+            # # Remove log messages
+            # with (
+            #     open(os.devnull, "w") as quiet_output,
+            #     redirect_stdout(quiet_output),
+            #     redirect_stderr(quiet_output),
+            # ):
+            from src.commands.ask import ask
 
-                response = ask(
-                    question=args.question,
-                    module=args.module,
-                    model=args.model,
-                )
+            response = ask(
+                question=args.question,
+                module=args.module,
+                model=args.model,
+            )
 
             agent_answer = response.answer
             agent_sources = response.sources
