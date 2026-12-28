@@ -3,11 +3,12 @@
 import re
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Annotated
 
 from langchain.tools import tool
 from langchain_core.documents import Document
+from langchain_core.tools import InjectedToolArg
 
-from src.validation import validate_question
 from src.commands.ask.dataclasses import AskResponse, SourceReference
 from src.commands.upload.copy import DATA_DIR
 from src.commands.upload.index_vector_store import load_vector_store
@@ -16,6 +17,7 @@ from src.tools.rag.input_encoder import encode_question
 from src.tools.rag.match_k_best import match_k_best
 from src.tools.rag.plan_query import plan_query
 from src.utils.encoder_model import DEFAULT_MODEL_NAME
+from src.validation import validate_question
 
 RAG_MODEL_NAME = "mistral"
 
@@ -28,56 +30,16 @@ _PDF_REFERENCE = re.compile(
 )
 
 
-@tool(parse_docstring=True, response_format="content_and_artifact")
+@tool(response_format="content_and_artifact")
 def answer_module_question(
     question: str,
-    module: str,
+    module: Annotated[str, InjectedToolArg],
     *,
-    k: int = 5,
+    k: Annotated[int, InjectedToolArg] = 5,
 ) -> tuple[str, AskResponse]:
-    """Answer a question on a specified module using its uploaded materials.
-
-    Use this tool whenever the student asks a study question about a module,
-    including definitions, explanations, comparisons, examples and case facts.
-    Call it even for familiar topics: it answers according to the specified
-    module's materials rather than general knowledge. For example, use it for
-    "How does my lecturer define overfitting?" with the selected module.
-
-    It searches the specified module's existing store and returns an answer with
-    filename/page references, or a clarification question. It has no web access.
-
-    Supply a self-contained question with any relevant context. To restrict the
-    search to particular PDFs, include their filenames in the question; quote
-    filenames containing spaces. Filename matching is case-insensitive.
-
-    The result contains either an answer and retrieved filename/page references,
-    or a clarification question to relay to the student. References identify
-    retrieved evidence, not independently verified claims. Each call is stateless;
-    include the original request and any clarification in a subsequent call.
-
-    Materials must already be uploaded and indexed. This tool does not upload
-    files or rebuild the store. Encoder and Ollama errors propagate to the caller.
-
-    Args:
-        question: Original question passed unchanged to answer generation.
-        module: Exact module identifier supplied by the application, such as
-            EVAL_A or CS2040. Use it directly; do not infer a title from the topic.
-        k: Positive maximum matches per focused query's encoder chunk.
-
-    Returns:
-        Plain text for the model plus the typed response as an internal artifact.
-        The text contains the answer and sources, or a clarification question.
-
-    Raises:
-        ValueError: If input, module materials, store or query plan
-            is invalid, or a named PDF has no indexed chunks in this module.
-        OSError: If module directories or store files cannot be read.
-    """
+    """Answer a study question using the selected module. All PDFs are searched by default."""
     validate_question(question, module, RAG_MODEL_NAME, k)
     response = _module_qa_tool(question, module, model=RAG_MODEL_NAME, k=k)
-    if response.clarification is not None:
-        return f"Clarification required: {response.clarification}", response
-
     if not response.sources:
         return response.answer, response
 
@@ -94,16 +56,13 @@ def _module_qa_tool(
     *,
     k: int = 5,
 ) -> AskResponse:
-    """Run the RAG workflow and return a typed answer or clarification response."""
+    """Run the RAG workflow and return a grounded answer with retrieved sources."""
     store_dir = _find_store_dir(module)
     index, documents = load_vector_store(store_dir, model_name=DEFAULT_MODEL_NAME)
 
     question_rows = _filename_rows(question, documents)
-    filenames = _filenames_in_rows(documents, question_rows)
+    filenames = _filenames_in_rows(documents, question_rows) if question_rows else []
     plan = plan_query(question, filenames, model=model)
-    if plan.status == "needs_clarification":
-        return AskResponse(answer="", sources=[], clarification=plan.clarification)
-
     matches = _retrieve_matches(
         plan.queries, index, documents, default_rows=question_rows, k=k
     )

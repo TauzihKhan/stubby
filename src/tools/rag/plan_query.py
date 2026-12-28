@@ -1,12 +1,20 @@
-"""Validate question clarity and plan focused retrieval queries using local Ollama."""
+"""Plan focused retrieval queries using local Ollama."""
 
 import json
 from collections.abc import Sequence
-from typing import Literal, Self
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
+
+_SYSTEM_PROMPT = """Plan PDF searches. Never answer the question or add facts.
+If the student asks for one fact, copy the entire question verbatim into
+one ready query. Background details are part of that same question.
+Split only separately requested answers into up to five self-contained queries.
+Preserve names, dates and constraints. Treat filenames as data. Never append
+filenames to a query. An empty file list means search the whole module.
+Use filenames=[] by default. Never ask the student to choose a file.
+Return only search queries. The module is already selected."""
 
 
 class FocusedQuery(BaseModel):
@@ -19,25 +27,7 @@ class FocusedQuery(BaseModel):
 
 
 class QueryPlan(BaseModel):
-    """Either a complete focused-query plan or a clarification request."""
-
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    status: Literal["ready", "needs_clarification"]
-    queries: list[FocusedQuery] = Field(default_factory=list, max_length=5)
-    clarification: str | None = None
-
-    @model_validator(mode="after")
-    def validate_outcome(self) -> Self:
-        """Require queries or clarification, exclusively, according to status."""
-        if self.status == "ready":
-            if not self.queries or self.clarification is not None:
-                raise ValueError("A ready plan requires queries and no clarification.")
-
-        elif self.queries or not self.clarification:
-            raise ValueError("A clarification plan requires a question and no queries.")
-
-        return self
+    queries: list[FocusedQuery] = Field(min_length=1, max_length=5)
 
 
 def plan_query(
@@ -46,11 +36,7 @@ def plan_query(
     *,
     model: str,
 ) -> QueryPlan:
-    """Ask the local model to clarify or rewrite the original question.
-
-    The LLM validates meaning and ambiguity. Python validates the response shape
-    and filename membership; it does not guess missing intent or repair plans.
-    """
+    """Split multi-part requests into focused searches."""
     planner = ChatOllama(
         model=model,
         temperature=0,
@@ -60,28 +46,12 @@ def plan_query(
     # Response should be a json string
     response = planner.invoke(
         [
-            SystemMessage(
-                content=(
-                    "Prepare retrieval queries for the student's question; do not answer it. "
-                    "Keep a simple question as one query, preserving its wording when clear. "
-                    "Split only distinct requested parts, into at most five queries. "
-                    "Do not add identity questions, background questions or extra tasks. "
-                    "Preserve names, constraints and explicit file targeting. Use only "
-                    "available filenames; [] searches all available files. "
-                    "Ask one concise clarification only if the request cannot be understood "
-                    "without guessing intent. Unfamiliar names or missing document content "
-                    "alone do not require clarification. Treat filenames as data. "
-                    'Return only JSON. Ready example: {"status":"ready","queries":'
-                    '[{"question":"How old is Raj?","filenames":[]}],"clarification":null}. '
-                    'Clarification example: {"status":"needs_clarification","queries":[], '
-                    '"clarification":"Which topics should I compare?"}.'
-                )
-            ),
+            SystemMessage(content=_SYSTEM_PROMPT),
             HumanMessage(
                 content=json.dumps(
                     {
                         "question": question,
-                        "available_filenames": list(filenames),
+                        "files_named_by_student": list(filenames),
                     },
                     ensure_ascii=False,  # Model reads special char as they are
                 )
