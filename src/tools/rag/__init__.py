@@ -17,7 +17,7 @@ from src.tools.rag.input_encoder import encode_question
 from src.tools.rag.match_k_best import match_k_best
 from src.tools.rag.plan_query import plan_query
 from src.utils.encoder_model import DEFAULT_MODEL_NAME
-from src.validation import validate_question
+from src.utils.validation import validate_question
 
 RAG_MODEL_NAME = "mistral"
 
@@ -37,7 +37,7 @@ def answer_module_question(
     *,
     k: Annotated[int, InjectedToolArg] = 5,
 ) -> tuple[str, AskResponse]:
-    """Answer a study question using the selected module. All PDFs are searched by default."""
+    """Answer questions about the content of uploaded materials using indexed passages and PDF citations."""
     validate_question(question, module, RAG_MODEL_NAME, k)
     response = _module_qa_tool(question, module, model=RAG_MODEL_NAME, k=k)
     if not response.sources:
