@@ -52,10 +52,6 @@ def generate_answer(
             matched rows or source metadata are invalid, passage text is blank,
             no passages are selected, or the model returns no answer text.
     """
-    if not question.strip():
-        raise ValueError("Question must contain nonblank text.")
-    if not model.strip():
-        raise ValueError("Chat model name must not be blank.")
     if queries is not None and len(queries) != len(matches):
         raise ValueError("Focused question count must match the evidence groups.")
 

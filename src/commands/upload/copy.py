@@ -17,12 +17,9 @@ def copy_pdfs(module: str, source_dir: Path) -> bool:
         True if no file copies failed.
 
     Raises:
-        ValueError: If the module name or source directory is invalid.
+        ValueError: If the source directory is invalid.
         OSError: If the destination cannot be created or the source listed.
     """
-    if not module.strip() or module in {".", ".."} or "/" in module or "\\" in module:
-        raise ValueError("Module must be a single directory name.")
-
     source_dir = Path(source_dir)
     if not source_dir.is_dir():
         raise ValueError(f"Source directory does not exist: {source_dir}")

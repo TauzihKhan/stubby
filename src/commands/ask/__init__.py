@@ -3,6 +3,7 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
+from src.validation import validate_question
 from src.commands.ask.dataclasses import AskResponse, SourceReference
 
 __all__ = ["AskResponse", "SourceReference", "ask"]
@@ -48,14 +49,7 @@ def ask(
     from src.tools.module_search import module_search
     from src.tools.rag import answer_module_question
 
-    if not question.strip():
-        raise ValueError("Question must contain nonblank text.")
-    if not module.strip() or module in {".", ".."} or "/" in module or "\\" in module:
-        raise ValueError("Module must be a single directory name.")
-    if not model.strip():
-        raise ValueError("Chat model name must not be blank.")
-    if k <= 0:
-        raise ValueError("Number of matches k must be greater than zero.")
+    validate_question(question, module, model, k)
 
     tools = {tool.name: tool for tool in [answer_module_question]}
     chat_model = ChatOllama(model=model, temperature=0)

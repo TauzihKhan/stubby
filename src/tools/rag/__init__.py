@@ -7,6 +7,7 @@ from pathlib import Path
 from langchain.tools import tool
 from langchain_core.documents import Document
 
+from src.validation import validate_question
 from src.commands.ask.dataclasses import AskResponse, SourceReference
 from src.commands.upload.copy import DATA_DIR
 from src.commands.upload.index_vector_store import load_vector_store
@@ -72,6 +73,7 @@ def answer_module_question(
             is invalid, or a named PDF has no indexed chunks in this module.
         OSError: If module directories or store files cannot be read.
     """
+    validate_question(question, module, RAG_MODEL_NAME, k)
     response = _module_qa_tool(question, module, model=RAG_MODEL_NAME, k=k)
     if response.clarification is not None:
         return f"Clarification required: {response.clarification}", response
@@ -93,15 +95,6 @@ def _module_qa_tool(
     k: int = 5,
 ) -> AskResponse:
     """Run the RAG workflow and return a typed answer or clarification response."""
-    if not question.strip():
-        raise ValueError("Question must contain nonblank text.")
-    if not module.strip() or module in {".", ".."} or "/" in module or "\\" in module:
-        raise ValueError("Module must be a single directory name.")
-    if not model.strip():
-        raise ValueError("Chat model name must not be blank.")
-    if k <= 0:
-        raise ValueError("Number of matches k must be greater than zero.")
-
     store_dir = _find_store_dir(module)
     index, documents = load_vector_store(store_dir, model_name=DEFAULT_MODEL_NAME)
 
