@@ -1,6 +1,6 @@
 # Stubby
 
-Stubby is a retrieval-augmented generation (RAG) study assistant for university modules, built as a learning and portfolio project.
+Stubby is a agentic retrieval-augmented generation (RAG) study assistant for university modules, built as a learning and portfolio project.
 
 University modules often have their own assumptions, conventions and expected methods. Stubby aims to ground AI-generated answers in module-specific lecture materials, retrieving relevant passages without loading entire document collections into the model's context.
 
