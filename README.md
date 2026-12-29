@@ -20,10 +20,10 @@ The requirements select CPU-only PyTorch for the Intel development machine,
 avoiding unused NVIDIA/CUDA dependencies.
 
 To run the local models ensure u have them downloaded and the Ollama server running
-'''bash
+```bash
 ollama serve
 ollama pull mistral
-'''
+```
 
 ## Upload and ask
 
